@@ -497,6 +497,26 @@ export default function GeoSite({
   });
   // Desplegable «Soluciones» del encabezado (v1.29.11): abierto por hover o click.
   const [solucionesAbierto, setSolucionesAbierto] = useState(false);
+  // Cierra el desplegable con click fuera o Escape. El botón siempre abre (no alterna):
+  // en escritorio el mouse-leave cierra, así el click no deshace la apertura por hover.
+  useEffect(() => {
+    if (!solucionesAbierto) return;
+    const fuera = (e: globalThis.MouseEvent) => {
+      const d = document.querySelector(".nav-desp");
+      const m = document.querySelector(".nav-movil .movil-grupo");
+      if (d?.contains(e.target as Node) || m?.contains(e.target as Node)) return;
+      setSolucionesAbierto(false);
+    };
+    const esc = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setSolucionesAbierto(false);
+    };
+    document.addEventListener("click", fuera);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("click", fuera);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [solucionesAbierto]);
   const app: ModalApp | null =
     appId === "rapiqo"
       ? RAPIQO_MODAL
@@ -617,7 +637,7 @@ export default function GeoSite({
                 onMouseEnter={() => setSolucionesAbierto(true)}
                 onMouseLeave={() => setSolucionesAbierto(false)}
               >
-                <button className="nav-desp-btn" onClick={() => setSolucionesAbierto((v) => !v)} aria-haspopup="true" aria-expanded={solucionesAbierto}>
+                <button className="nav-desp-btn" onClick={() => setSolucionesAbierto(true)} aria-haspopup="true" aria-expanded={solucionesAbierto}>
                   Soluciones
                   <svg viewBox="0 0 24 24" width="12" height="12" fill="none" aria-hidden>
                     <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
