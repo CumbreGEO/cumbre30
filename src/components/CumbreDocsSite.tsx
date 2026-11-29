@@ -1,7 +1,7 @@
 // ============================================================
 // CumbreDocsSite (v1.29.5): contenido de la página /geo/cumbredocs.
 // Línea DOCUMENTOS & PRODUCTIVIDAD de CumbreGeo — RAPIQO es su
-// primer producto (estado real: versión web 3.5.0 en línea en
+// primer producto (estado real: versión web 3.5.3 en línea en
 // rapiqo.cumbregeo.cl). Componente de servidor (sin estado);
 // estilos acotados a #cd-root con la misma paleta corporativa.
 // ============================================================
@@ -193,13 +193,13 @@ export default function CumbreDocsSite() {
               <div style={{ border: "1px solid var(--borde)", borderRadius: 12, background: "var(--blanco)", padding: 10 }}>
                 <MockupRapiqo />
                 <p style={{ margin: "8px 0 0", fontSize: ".78rem", color: "var(--gris)", textAlign: "center" }}>
-                  Interfaz de RAPIQO 3.5.0 · en línea en rapiqo.cumbregeo.cl
+                  Interfaz de RAPIQO 3.5.3 · en línea en rapiqo.cumbregeo.cl
                 </p>
               </div>
               <div>
                 <h4 className="nombre">
                   RAPIQO
-                  <span className="estado disponible">Disponible · v3.5.0</span>
+                  <span className="estado disponible">Disponible · v3.5.3</span>
                 </h4>
                 <p style={{ color: "#42514b", fontSize: ".95rem", margin: "8px 0 0" }}>
                   Una herramienta web para procesar, convertir y trabajar con documentos PDF, Office y otros

@@ -330,9 +330,9 @@ const CUMBRE30_FEATURES = [
 ];
 
 // RAPIQO (v1.29.5): datos reales del producto desplegado en
-// rapiqo.cumbregeo.cl (dist 3.5.0). Los beneficios de PRO son los
+// rapiqo.cumbregeo.cl (dist 3.5.3). Los beneficios de PRO son los
 // textos exactos del paywall de la app — nada inventado.
-const RAPIQO_VERSION = "3.5.0";
+const RAPIQO_VERSION = "3.5.3";
 const RAPIQO_URL = "https://rapiqo.cumbregeo.cl";
 const RAPIQO_PAY_URL = "https://mpago.la/2wvHvUS";
 const RAPIQO_PRECIO = "14.990";
@@ -1268,7 +1268,7 @@ export default function GeoSite({
             </p>
           </div>
 
-          {/* Qué desbloquea: textos exactos del paywall de la app (dist 3.5.0) */}
+          {/* Qué desbloquea: textos exactos del paywall de la app (dist 3.5.3) */}
           <div className="bloque-pro">
             <span className="seccion-kicker">Qué desbloquea Pro</span>
             <div>
