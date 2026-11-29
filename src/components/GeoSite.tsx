@@ -162,10 +162,27 @@ const CSS = `
 #geo-root .nav a:hover{opacity:1;color:var(--verde)}
 #geo-root .nav .nav-cta{background:var(--acento-n);color:#fff;opacity:1;padding:9px 16px;border-radius:10px}
 #geo-root .nav .nav-cta:hover{background:var(--acento-n-osc);color:#fff}
+/* Desplegable Soluciones (v1.29.11): hover o click muestran CumbreOutdoor / CumbreDocs */
+#geo-root .nav-desp{position:relative;display:inline-flex}
+#geo-root .nav-desp-btn{display:inline-flex;align-items:center;gap:5px;background:none;border:0;padding:0;cursor:pointer;font-family:inherit;color:var(--texto);font-weight:600;font-size:.88rem;opacity:.8;transition:opacity .15s}
+#geo-root .nav-desp-btn:hover,#geo-root .nav-desp.abierto .nav-desp-btn{opacity:1;color:var(--verde)}
+#geo-root .nav-desp-btn svg{transition:transform .18s}
+#geo-root .nav-desp.abierto .nav-desp-btn svg{transform:rotate(180deg)}
+#geo-root .nav-desp-menu{position:absolute;top:calc(100% + 10px);left:-14px;min-width:190px;background:var(--blanco);border:1px solid var(--borde);border-radius:12px;box-shadow:0 14px 34px rgba(16,28,53,.16);padding:6px;opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .15s,transform .15s,visibility .15s;z-index:60}
+#geo-root .nav-desp-menu::before{content:"";position:absolute;top:-8px;left:0;right:0;height:8px}
+#geo-root .nav-desp.abierto .nav-desp-menu{opacity:1;visibility:visible;transform:none}
+#geo-root .nav-desp-menu a{display:block;padding:10px 12px;border-radius:8px;color:var(--texto);text-decoration:none;font-weight:600;font-size:.88rem;opacity:1}
+#geo-root .nav-desp-menu a:hover{background:var(--piedra);color:var(--verde)}
 #geo-root .nav-toggle{display:none;background:var(--blanco);border:1px solid var(--borde);border-radius:10px;width:40px;height:40px;align-items:center;justify-content:center;color:var(--verde-osc)}
 #geo-root .nav-movil{display:none;border-top:1px solid var(--borde);background:var(--blanco);padding:10px 24px 16px;flex-direction:column;gap:2px}
 #geo-root .nav-movil a{padding:11px 4px;text-decoration:none;color:var(--texto);font-weight:600;border-bottom:1px solid var(--piedra)}
 #geo-root .nav-movil .nav-cta{color:#fff;border:none;margin-top:10px;text-align:center;border-radius:10px;padding:12px;background:var(--acento-n)}
+/* Grupo Soluciones del menú móvil (v1.29.11): expande CumbreOutdoor / CumbreDocs */
+#geo-root .nav-movil .movil-grupo-btn{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;border-bottom:1px solid var(--piedra);padding:11px 4px;cursor:pointer;font-family:inherit;color:var(--texto);font-weight:600;font-size:1rem;text-align:left}
+#geo-root .nav-movil .movil-grupo-btn svg{transition:transform .18s}
+#geo-root .nav-movil .movil-grupo.abierto .movil-grupo-btn svg{transform:rotate(180deg)}
+#geo-root .nav-movil .movil-sub{display:none}
+#geo-root .nav-movil .movil-grupo.abierto .movil-sub{display:block;padding-left:16px}
 #geo-root .hero{position:relative;overflow:hidden;text-align:left;background:linear-gradient(160deg,var(--verde-osc) 0%,var(--verde) 74%);color:#fff;padding:92px 0 80px}
 #geo-root .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center;position:relative;z-index:1}
 #geo-root .hero h1{font-size:clamp(2rem,4.6vw,3.1rem);line-height:1.15;margin:0 0 1rem;max-width:640px}
@@ -478,6 +495,8 @@ export default function GeoSite({
     const a = appInicial ? APPS.find((x) => x.id === appInicial && x.planes.publicado) : null;
     return a ? a.id : null;
   });
+  // Desplegable «Soluciones» del encabezado (v1.29.11): abierto por hover o click.
+  const [solucionesAbierto, setSolucionesAbierto] = useState(false);
   const app: ModalApp | null =
     appId === "rapiqo"
       ? RAPIQO_MODAL
@@ -593,7 +612,22 @@ export default function GeoSite({
             </a>
             <nav className="nav" aria-label="Navegación principal">
               <a href="#" onClick={irA("#")}>Inicio</a>
-              <a href="#soluciones" onClick={irA("#soluciones")}>Soluciones</a>
+              <div
+                className={`nav-desp${solucionesAbierto ? " abierto" : ""}`}
+                onMouseEnter={() => setSolucionesAbierto(true)}
+                onMouseLeave={() => setSolucionesAbierto(false)}
+              >
+                <button className="nav-desp-btn" onClick={() => setSolucionesAbierto((v) => !v)} aria-haspopup="true" aria-expanded={solucionesAbierto}>
+                  Soluciones
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" aria-hidden>
+                    <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+                <div className="nav-desp-menu">
+                  <a href="/geo/cumbreoutdoor" onClick={() => setSolucionesAbierto(false)}>CumbreOutdoor</a>
+                  <a href="/geo/cumbredocs" onClick={() => setSolucionesAbierto(false)}>CumbreDocs</a>
+                </div>
+              </div>
               <a href="#nosotros" onClick={irA("#nosotros")}>Nosotros</a>
               <a href="#contacto" onClick={irA("#contacto")}>Contacto</a>
             </nav>
@@ -603,7 +637,16 @@ export default function GeoSite({
           </div>
           <nav className={`nav-movil${menuAbierto ? " abierto" : ""}`} aria-label="Menú móvil">
             <a href="#" onClick={irA("#")}>Inicio</a>
-            <a href="#soluciones" onClick={irA("#soluciones")}>Soluciones</a>
+            <div className={`movil-grupo${solucionesAbierto ? " abierto" : ""}`}>
+              <button className="movil-grupo-btn" onClick={() => setSolucionesAbierto((v) => !v)} aria-haspopup="true" aria-expanded={solucionesAbierto}>
+                Soluciones
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden>
+                  <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              <a className="movil-sub" href="/geo/cumbreoutdoor" onClick={() => { setMenuAbierto(false); setSolucionesAbierto(false); }}>CumbreOutdoor</a>
+              <a className="movil-sub" href="/geo/cumbredocs" onClick={() => { setMenuAbierto(false); setSolucionesAbierto(false); }}>CumbreDocs</a>
+            </div>
             <a href="#nosotros" onClick={irA("#nosotros")}>Nosotros</a>
             <a href="#contacto" onClick={irA("#contacto")}>Contacto</a>
           </nav>
