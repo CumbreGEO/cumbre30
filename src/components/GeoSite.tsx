@@ -575,8 +575,17 @@ export default function GeoSite({
       return;
     }
     const destino = document.querySelector(ancla);
-    if (destino) destino.scrollIntoView({ behavior: "smooth", block: "start" });
-    else window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!destino) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    // Doble rAF: si este mismo click cerró el menú móvil, esperar al re-layout
+    // antes de medir el destino evita que el scroll caiga más abajo (v1.29.13).
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        destino.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
   };
 
   // Formulario de contacto → /api/contacto (DB + correo).
