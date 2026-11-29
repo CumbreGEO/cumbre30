@@ -173,6 +173,8 @@ const CSS = `
 #geo-root .nav-desp.abierto .nav-desp-menu{opacity:1;visibility:visible;transform:none}
 #geo-root .nav-desp-menu a{display:block;padding:10px 12px;border-radius:8px;color:var(--texto);text-decoration:none;font-weight:600;font-size:.88rem;opacity:1}
 #geo-root .nav-desp-menu a:hover{background:var(--piedra);color:var(--verde)}
+/* Los bloques de categoría son destinos del desplegable: margen para el encabezado */
+#geo-root .categoria[id]{scroll-margin-top:76px}
 #geo-root .nav-toggle{display:none;background:var(--blanco);border:1px solid var(--borde);border-radius:10px;width:40px;height:40px;align-items:center;justify-content:center;color:var(--verde-osc)}
 #geo-root .nav-movil{display:none;border-top:1px solid var(--borde);background:var(--blanco);padding:10px 24px 16px;flex-direction:column;gap:2px}
 #geo-root .nav-movil a{padding:11px 4px;text-decoration:none;color:var(--texto);font-weight:600;border-bottom:1px solid var(--piedra)}
@@ -644,8 +646,8 @@ export default function GeoSite({
                   </svg>
                 </button>
                 <div className="nav-desp-menu">
-                  <a href="/geo/cumbreoutdoor" onClick={() => setSolucionesAbierto(false)}>CumbreOutdoor</a>
-                  <a href="/geo/cumbredocs" onClick={() => setSolucionesAbierto(false)}>CumbreDocs</a>
+                  <a href="#cumbreoutdoor" onClick={(e) => { irA("#cumbreoutdoor")(e); setSolucionesAbierto(false); }}>CumbreOutdoor</a>
+                  <a href="#cumbredocs" onClick={(e) => { irA("#cumbredocs")(e); setSolucionesAbierto(false); }}>CumbreDocs</a>
                 </div>
               </div>
               <a href="#nosotros" onClick={irA("#nosotros")}>Nosotros</a>
@@ -664,8 +666,8 @@ export default function GeoSite({
                   <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
-              <a className="movil-sub" href="/geo/cumbreoutdoor" onClick={() => { setMenuAbierto(false); setSolucionesAbierto(false); }}>CumbreOutdoor</a>
-              <a className="movil-sub" href="/geo/cumbredocs" onClick={() => { setMenuAbierto(false); setSolucionesAbierto(false); }}>CumbreDocs</a>
+              <a className="movil-sub" href="#cumbreoutdoor" onClick={(e) => { irA("#cumbreoutdoor")(e); setSolucionesAbierto(false); }}>CumbreOutdoor</a>
+              <a className="movil-sub" href="#cumbredocs" onClick={(e) => { irA("#cumbredocs")(e); setSolucionesAbierto(false); }}>CumbreDocs</a>
             </div>
             <a href="#nosotros" onClick={irA("#nosotros")}>Nosotros</a>
             <a href="#contacto" onClick={irA("#contacto")}>Contacto</a>
@@ -729,7 +731,7 @@ export default function GeoSite({
             </p>
 
             {/* ── OUTDOOR & GEOSPATIAL ── */}
-            <div className="categoria">
+            <div className="categoria" id="cumbreoutdoor">
               <div className="categoria-head">
                 <span className="cat-icono" style={{ background: "var(--verde)" }}>
                   <Mountain style={{ width: 20, height: 20 }} aria-hidden />
@@ -769,7 +771,7 @@ export default function GeoSite({
             </div>
 
             {/* ── DOCUMENTOS & PRODUCTIVIDAD ── */}
-            <div className="categoria">
+            <div className="categoria" id="cumbredocs">
               <div className="categoria-head">
                 <span className="cat-icono" style={{ background: "var(--acento-n)" }}>
                   <FileText style={{ width: 20, height: 20 }} aria-hidden />
