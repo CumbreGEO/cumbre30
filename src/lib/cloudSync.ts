@@ -30,6 +30,7 @@ import {
 } from "@/lib/history";
 import { isProActive } from "@/lib/proLicense";
 import { outboxAdd, outboxAll, outboxClear, outboxDelete } from "@/lib/idb";
+import { modalidadDe, terrenoDe } from "@/lib/modalidades";
 
 const TOKEN_KEY = "cumbre30-sync-token-v1";
 const PULL_KEY = "cumbre30-sync-pull-v1";
@@ -395,6 +396,9 @@ export type ServerRide = {
   elapsedSec: number;
   gainM: number;
   overLimitSec: number;
+  /** FASE 3: modalidad/terreno (ausentes en rides de servers viejos). */
+  modalidad?: string;
+  terreno?: string | null;
 };
 
 /**
@@ -423,6 +427,10 @@ export function mergeServerRides(local: RideSummary[], server: ServerRide[], ema
       gainM: r.gainM,
       overLimitSec: r.overLimitSec,
       motorized: r.motorized === true ? true : undefined,
+      // FASE 3: misma normalización que el resto de la app (inválidos
+      // o ausentes → default "ruta" / terreno undefined).
+      modalidad: modalidadDe(r.modalidad),
+      terreno: terrenoDe(r.terreno),
       account: mail,
     });
   }

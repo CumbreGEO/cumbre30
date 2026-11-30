@@ -56,6 +56,7 @@ import { MotorGPS } from "@/motor/nucleo";
 import { crearFuenteNativa, crearFuenteWeb, crearFuenteSim } from "@/lib/fuentes-motor";
 import { autoPausaActivada, leerConfigMotor } from "@/lib/motorPerfil";
 import { crearAlmacenDuradero, type AlmacenDuradero } from "@/lib/almacenDuradero";
+import { modalidadActual, guardarModalidadActual, modalidadDe, terrenoDe, type Modalidad, type Terreno } from "@/lib/modalidades";
 import type { EventoMotor, FixBruto } from "@/motor/tipos";
 
 export type SpeedState = "ok" | "caution" | "over";
@@ -161,6 +162,11 @@ export function useRideEngine() {
   const [resumenCerrado, setResumenCerrado] = useState<RideSummary | null>(null);
   // Recuperación de ride interrumpido (checkpoint del motor).
   const [recuperacion, setRecuperacion] = useState<RecuperacionPendiente | null>(null);
+  // FASE 3: modalidad de la actividad (se elige ANTES de iniciar; se
+  // recuerda la última usada) y terreno opcional. Viajan al summary
+  // al cerrar el ride; no tocan al motor.
+  const [modalidad, setModalidadEstado] = useState<Modalidad>(() => modalidadActual());
+  const [terreno, setTerrenoEstado] = useState<Terreno | undefined>(undefined);
 
   // --- huella de vehículo motorizado (GENÉRICA, ver lib/vehicleDetect):
   // funciona en cualquier lugar, no es una regla del parque. ---
@@ -213,6 +219,17 @@ export function useRideEngine() {
    *  guardadas y las alertas siguen del motor GPS (ver informe FASE 1). */
   const setVelocidadSensor = useCallback((kmh: number | null) => {
     sensorRef.current = kmh === null ? null : { kmh, t: Date.now() };
+  }, []);
+
+  // FASE 3: selección de modalidad (recordar la última usada) y
+  // terreno opcional; ambos con saneo contra la lista cerrada.
+  const setModalidad = useCallback((m: string) => {
+    const v = modalidadDe(m);
+    guardarModalidadActual(v);
+    setModalidadEstado(v);
+  }, []);
+  const setTerreno = useCallback((t: string | undefined) => {
+    setTerrenoEstado(terrenoDe(t));
   }, []);
 
   /** Velocidad a mostrar: sensor CSC fresco tiene prioridad sobre GPS. */
@@ -537,6 +554,10 @@ export function useRideEngine() {
         motorized: vehicleSuspect || undefined,
         metrics: metrics ?? undefined,
         track: source === "gps" && trackPts.length > 1 ? trackPts : undefined,
+        // FASE 3: clasificación de la actividad (modalidad elegida al
+        // iniciar + terreno opcional; default "ruta" para compatibilidad).
+        modalidad,
+        terreno,
       }, rutaProyectadaStore.get());
       saveRide(summary);
       setResumenCerrado(summary);
@@ -551,7 +572,7 @@ export function useRideEngine() {
     setGpsStatus("idle");
     setSpeedKmh(0);
     setAutoPausada(false);
-  }, [logEvent, source, resetVehiculo]);
+  }, [logEvent, source, resetVehiculo, modalidad, terreno]);
 
   const confirmVehicle = useCallback((wasBike: boolean) => {
     const s = pendingRef.current;
@@ -659,6 +680,8 @@ export function useRideEngine() {
     start, pause, resume, stop,
     // FASE 1: extensión para consumidores especializados y sensor CSC
     logEvent, registrarConsumidor, setVelocidadSensor,
+    // FASE 3: modalidad de la actividad (selección antes de iniciar)
+    modalidad, setModalidad, terreno, setTerreno,
   };
 }
 

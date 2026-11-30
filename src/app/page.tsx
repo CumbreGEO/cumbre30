@@ -436,6 +436,10 @@ export default function Home() {
             onResume={ride.resume}
             onFinish={finishRide}
             onSensorSpeed={ride.setVelocidadSensor}
+            modalidad={ride.modalidad}
+            onModalidad={ride.setModalidad}
+            terreno={ride.terreno}
+            onTerreno={ride.setTerreno}
           />
         )}
 

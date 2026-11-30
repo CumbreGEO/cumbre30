@@ -1442,6 +1442,22 @@ const D: Record<string, E> = {
   "nav.sinGpsOrigen": ["No pudimos obtener tu ubicación GPS. Actívala, sal a un lugar despejado y vuelve a pulsar «Ruta».", "We could not get your GPS location. Turn it on, step into the open and tap «Route» again.", "Não conseguimos obter sua localização GPS. Ative-a, saia para um local aberto e toque em «Rota» novamente."],
   "sens.reconectando": ["Reconectando…", "Reconnecting…", "Reconectando…"],
   "sens.rpm": ["rpm", "rpm", "rpm"],
+  // ---------- FASE 3: modalidades ciclistas (namespace modc.* para
+  // no chocar con mod.* = moderación/rutas que ya existía) ----------
+  "modc.selTitulo": ["Modalidad", "Ride type", "Modalidade"],
+  "modc.todas": ["Todas", "All", "Todas"],
+  "modc.ruta": ["Ruta", "Road", "Estrada"],
+  "modc.mtb": ["MTB", "MTB", "MTB"],
+  "modc.gravel": ["Gravel", "Gravel", "Gravel"],
+  "modc.urbano": ["Urbano", "Urban", "Urbano"],
+  "modc.cicloturismo": ["Cicloturismo", "Touring", "Cicloturismo"],
+  "ter.titulo": ["Terreno", "Terrain", "Terreno"],
+  "ter.sin": ["Sin terreno", "No terrain", "Sem terreno"],
+  "ter.asfalto": ["Asfalto", "Paved", "Asfalto"],
+  "ter.tierra": ["Tierra", "Dirt", "Terra"],
+  "ter.mixto": ["Mixto", "Mixed", "Misto"],
+  "ter.sendero": ["Sendero", "Trail", "Trilha"],
+  "his.modalidad": ["Modalidad", "Ride type", "Modalidade"],
 
   // ---------- instrucciones de ruta (routing / routingService) ----------
   "ruta.partePor": ["Parte por {0}", "Start on {0}", "Comece por {0}"],

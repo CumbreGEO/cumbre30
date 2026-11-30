@@ -34,6 +34,7 @@ import { useMe } from "@/hooks/useMe";
 import { ProTag } from "@/components/ProUI";
 import { SubTabs } from "@/components/SubTabs";
 import { t, useLang } from "@/lib/i18n";
+import { MODALIDADES, filtrarPorModalidad, claveI18nModalidad, type FiltroModalidad } from "@/lib/modalidades";
 
 function Kpi({ icon, label, value, unit }: { icon: React.ReactNode; label: string; value: string; unit?: string }) {
   return (
@@ -59,14 +60,23 @@ export function StatsTab({ onGoPro }: { onGoPro: () => void }) {
 
   // Subsecciones: General (totales) | Pro (segmentos del cerro)
   const [sub, setSub] = useState<"general" | "pro">("general");
+  // FASE 3: estadísticas por modalidad (los rides históricos sin
+  // campo cuentan como la modalidad default, igual que en historial).
+  const [filtroMod, setFiltroMod] = useState<FiltroModalidad>("todas");
 
   // Todas las estadísticas provienen exclusivamente de viajes con GPS
   // real en bici, enlazados a la cuenta (sin sesión: solo locales del
   // teléfono; los demo y los rides en vehículo no cuentan).
   const accountEmail = me?.user.email ?? null;
-  const gpsRides = useMemo(
+  const gpsRidesCuenta = useMemo(
     () => bikeOnly(ridesForAccount(rides, accountEmail)),
     [rides, accountEmail],
+  );
+  // FASE 3: el filtro por modalidad se aplica UNA vez y alimenta
+  // totales, mensual y segmentos por igual.
+  const gpsRides = useMemo(
+    () => filtrarPorModalidad(gpsRidesCuenta, filtroMod),
+    [gpsRidesCuenta, filtroMod],
   );
 
   const totals = useMemo(() => {
@@ -112,6 +122,27 @@ export function StatsTab({ onGoPro }: { onGoPro: () => void }) {
 
       {sub === "general" && (
         <>
+          {/* FASE 3: estadísticas según modalidad */}
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="radiogroup" aria-label={t("modc.selTitulo")}>
+            {(["todas", ...MODALIDADES] as FiltroModalidad[]).map((m) => {
+              const sel = filtroMod === m;
+              return (
+                <button
+                  key={m}
+                  onClick={() => setFiltroMod(m)}
+                  role="radio"
+                  aria-checked={sel}
+                  className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors ${
+                    sel
+                      ? "border-emerald-700 bg-emerald-600/15 text-emerald-700 dark:text-emerald-300"
+                      : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                  }`}
+                >
+                  {m === "todas" ? t("modc.todas") : t(claveI18nModalidad(m))}
+                </button>
+              );
+            })}
+          </div>
           <div className="grid grid-cols-2 gap-2.5">
             <Kpi icon={<Route className="h-3.5 w-3.5" />} label={t("st.kDistancia")} value={totals.dist.toFixed(1)} unit="km" />
             <Kpi icon={<Trophy className="h-3.5 w-3.5" />} label={t("st.kViajes")} value={String(totals.count)} />

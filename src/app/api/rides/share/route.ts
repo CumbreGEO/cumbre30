@@ -138,6 +138,9 @@ export async function GET(req: Request) {
           gainM: ride.gainM,
           inParkKm: ride.inParkKm,
           motorized: ride.motorized,
+          // FASE 3: clasificación de la actividad (solo lectura pública)
+          modalidad: ride.modalidad,
+          terreno: ride.terreno,
         },
         user: { username: owner?.username ?? "ciclista", selectedPin: owner?.selectedPin ?? null },
       },

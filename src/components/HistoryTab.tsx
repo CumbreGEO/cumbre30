@@ -43,6 +43,7 @@ import { buildRidePdf, type RideIdentity } from "@/lib/ridePdf";
 import { buildConstanciaPayload, constanciaHash, registerConstancia } from "@/lib/constancia";
 import { apiUrl } from "@/lib/backend";
 import { serverToken } from "@/lib/cloudSync";
+import { MODALIDADES, filtrarPorModalidad, claveI18nModalidad, claveI18nTerreno, modalidadDe, terrenoDe, type FiltroModalidad } from "@/lib/modalidades";
 import { shareOrDownloadFile } from "@/lib/shareFile";
 import { buildRideGpxBlob } from "@/lib/gpx";
 import { buildWeekImage, sharePngBlob } from "@/lib/shareAdn";
@@ -105,6 +106,9 @@ export function HistoryTab({
   const [range, setRange] = useState<RangeKey>("week");
   const [dayISO, setDayISO] = useState(() => new Date().toISOString().slice(0, 10));
   const [mode, setMode] = useState<ModeKey>("all");
+  // FASE 3: filtro por modalidad ciclista (los rides históricos sin
+  // campo cuentan como la modalidad default).
+  const [filtroMod, setFiltroMod] = useState<FiltroModalidad>("todas");
 
   // ---- Enlace viaje ↔ cuenta: sin correo solo se ven los locales ----
   const accountEmail = user?.email?.trim().toLowerCase() ?? null;
@@ -155,11 +159,14 @@ export function HistoryTab({
 
   const shownRides = useMemo(
     () =>
-      linkedRides.filter((r) => {
-        if (mode !== "all" && r.source !== mode) return false;
-        return inRange(new Date(r.dateISO));
-      }),
-    [linkedRides, mode, inRange],
+      filtrarPorModalidad(
+        linkedRides.filter((r) => {
+          if (mode !== "all" && r.source !== mode) return false;
+          return inRange(new Date(r.dateISO));
+        }),
+        filtroMod,
+      ),
+    [linkedRides, mode, inRange, filtroMod],
   );
 
   // Resumen semanal: solo viajes con GPS real en bici (los demo y los
@@ -514,6 +521,27 @@ export function HistoryTab({
             ))}
           </div>
         </div>
+        {/* FASE 3: filtro por modalidad (chips, un toque) */}
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="radiogroup" aria-label={t("his.modalidad")}>
+          {(["todas", ...MODALIDADES] as FiltroModalidad[]).map((m) => {
+            const sel = filtroMod === m;
+            return (
+              <button
+                key={m}
+                onClick={() => setFiltroMod(m)}
+                role="radio"
+                aria-checked={sel}
+                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors ${
+                  sel
+                    ? "border-emerald-700 bg-emerald-600/15 text-emerald-700 dark:text-emerald-300"
+                    : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
+                }`}
+              >
+                {m === "todas" ? t("modc.todas") : t(claveI18nModalidad(m))}
+              </button>
+            );
+          })}
+        </div>
         {range === "day" && (
           <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
             <CalendarClock className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -550,6 +578,10 @@ export function HistoryTab({
                       <CalendarClock className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> {fmtDate(r.dateISO)}
                     </span>
                     <span className="flex items-center gap-2">
+                      {/* FASE 3: modalidad (y terreno si lo declaró) de la actividad */}
+                      <Badge variant="outline" className="border-emerald-700/60 bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-[10px] uppercase">
+                        {t(claveI18nModalidad(modalidadDe(r.modalidad)))}{r.terreno ? ` · ${t(claveI18nTerreno(terrenoDe(r.terreno) ?? "asfalto"))}` : ""}
+                      </Badge>
                       <Badge variant="outline" className="border-border text-muted-foreground text-[10px] uppercase">
                         {r.source === "sim" ? "demo" : "gps"}
                       </Badge>

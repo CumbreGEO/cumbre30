@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Speedometer } from "@/components/Speedometer";
 import { SensorPanel } from "@/components/SensorPanel";
 import { ACCESOS_CICLISTAS, LIMIT_KMH } from "@/lib/park";
+import { MODALIDADES, TERRENOS, claveI18nModalidad, claveI18nTerreno, modalidadDe, terrenoDe } from "@/lib/modalidades";
 import { formatClock } from "@/lib/geo";
 import { formatStepRemaining, routeProgress, stepGlyph } from "@/lib/routing";
 import { estadoParque, horaSantiago } from "@/lib/horario";
@@ -86,6 +87,12 @@ type Props = {
    *  en el panel de sensores y conecta la velocidad al ciclocomputador
    *  (la pantalla la prefiere mientras sea fresca). */
   onSensorSpeed?: (kmh: number | null) => void;
+  /** FASE 3: modalidad de la actividad (selección antes de iniciar). */
+  modalidad: string;
+  onModalidad: (m: string) => void;
+  /** FASE 3: terreno opcional declarado (null/undefined = sin declarar). */
+  terreno?: string;
+  onTerreno: (t: string | undefined) => void;
 };
 
 export { stepGlyph };
@@ -653,6 +660,63 @@ export function RideView(p: Props) {
           <div className="pointer-events-none absolute inset-x-0 -top-8 bottom-0 -z-10 bg-gradient-to-t from-background via-background/85 to-transparent" />
           {idle ? (
             <div>
+              {/* FASE 3: modalidad de la actividad — se elige antes de
+                  iniciar (sin pasos extra: chips de un toque) y se
+                  recuerda la última usada. Durante el ride queda fija. */}
+              <div className="mb-1.5 flex gap-1.5 overflow-x-auto pb-0.5" role="radiogroup" aria-label={t("modc.selTitulo")}>
+                {MODALIDADES.map((m) => {
+                  const sel = modalidadDe(p.modalidad) === m;
+                  return (
+                    <button
+                      key={m}
+                      onClick={() => p.onModalidad(m)}
+                      role="radio"
+                      aria-checked={sel}
+                      className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-bold transition-colors ${
+                        sel
+                          ? "border-emerald-500 bg-emerald-600/15 text-emerald-400"
+                          : "border-border bg-card text-muted-foreground hover:bg-accent"
+                      }`}
+                    >
+                      {t(claveI18nModalidad(m))}
+                    </button>
+                  );
+                })}
+              </div>
+              {/* Terreno opcional (FASE 3): MTB/gravel lo saben de antemano;
+                  urbano/ruta puede quedar sin declarar. */}
+              <div className="mb-2 flex gap-1.5 overflow-x-auto pb-0.5" role="radiogroup" aria-label={t("ter.titulo")}>
+                <button
+                  onClick={() => p.onTerreno(undefined)}
+                  aria-checked={!p.terreno}
+                  role="radio"
+                  className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                    !p.terreno
+                      ? "border-sky-500 bg-sky-600/15 text-sky-400"
+                      : "border-border bg-card text-muted-foreground hover:bg-accent"
+                  }`}
+                >
+                  {t("ter.sin")}
+                </button>
+                {TERRENOS.map((tr) => {
+                  const sel = p.terreno === tr;
+                  return (
+                    <button
+                      key={tr}
+                      onClick={() => p.onTerreno(tr)}
+                      role="radio"
+                      aria-checked={sel}
+                      className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                        sel
+                          ? "border-sky-500 bg-sky-600/15 text-sky-400"
+                          : "border-border bg-card text-muted-foreground hover:bg-accent"
+                      }`}
+                    >
+                      {t(claveI18nTerreno(tr))}
+                    </button>
+                  );
+                })}
+              </div>
               <Button
                 onClick={p.onStart}
                 className="h-16 w-full rounded-2xl bg-emerald-600 text-lg font-extrabold text-(--c30-on-accent) shadow-xl hover:bg-emerald-500"
@@ -660,7 +724,7 @@ export function RideView(p: Props) {
                 <Play className="h-6 w-6" /> {t("ride.iniciar")}
               </Button>
               <p className="mt-1 text-center text-[11px] text-muted-foreground">
-                {t("ride.fuenteLeyenda", p.source === "sim" ? t("ride.demo") : t("ride.gpsReal"))}
+                {t("ride.fuenteLeyenda", p.source === "sim" ? t("ride.demo") : t("ride.gpsReal"))} · {t(claveI18nModalidad(modalidadDe(p.modalidad)))}{p.terreno ? ` · ${t(claveI18nTerreno(terrenoDe(p.terreno) ?? "asfalto"))}` : ""}
               </p>
             </div>
           ) : (

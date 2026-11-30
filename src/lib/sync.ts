@@ -34,6 +34,10 @@ function rideToPayload(s: RideSummary): Record<string, unknown> {
     gainM: s.gainM,
     overLimitSec: s.overLimitSec,
     motorized: s.motorized === true,
+    // FASE 3: modalidad/terreno viajan al server (default "ruta" para
+    // rides históricos locales que no tengan el campo).
+    modalidad: s.modalidad ?? "ruta",
+    terreno: s.terreno ?? null,
     metrics: s.metrics ?? null,
   };
 }

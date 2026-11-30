@@ -15,6 +15,8 @@ type ShareData = {
     dateISO: string;
     distanceKm: number;
     maxKmh: number;
+    modalidad?: string;
+    terreno?: string | null;
     maxInParkKmh: number | null;
     avgKmh: number;
     elapsedSec: number;
@@ -116,6 +118,11 @@ export default function ShareClient() {
             {pin} @{data.user.username}
           </p>
           <p className="mt-0.5 text-center text-xs capitalize text-zinc-400">{fmtFecha(data.ride.dateISO)}</p>
+          {data.ride.modalidad && (
+            <p className="mt-1 text-center text-[11px] font-bold uppercase tracking-wide text-emerald-500/80">
+              {data.ride.modalidad}{data.ride.terreno ? ` · ${data.ride.terreno}` : ""}
+            </p>
+          )}
 
           <p className="mt-4 text-center">
             <span className="font-mono text-5xl font-black text-emerald-400">

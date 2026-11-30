@@ -141,6 +141,13 @@ model Ride {
   elapsedSec   Float
   gainM        Float
   overLimitSec Float
+  // FASE 3: modalidad ciclista de la actividad ("ruta" | "mtb" |
+  // "gravel" | "urbano" | "cicloturismo"). Los rides históricos sin
+  // valor quedan en el default (ver lib/modalidades.ts).
+  modalidad    String   @default("ruta")
+  // FASE 3: tipo de terreno declarado ("asfalto" | "tierra" |
+  // "mixto" | "sendero"); null = sin declarar (rides antiguos).
+  terreno      String?
   createdAt    DateTime @default(now())
 
   // Métricas derivadas del track (Perfil Ciclista, v1.13.16): las

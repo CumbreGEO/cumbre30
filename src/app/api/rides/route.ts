@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { corsHeaders, corsPreflight } from "@/lib/apiCors";
 import { asegurarTablasPerfil } from "@/lib/profileServer";
+import { modalidadDe, terrenoDe } from "@/lib/modalidades";
 
 export async function OPTIONS(req: Request) {
   // Preflight del fetch cross-origin desde el APK (sync con Bearer).
@@ -63,6 +64,10 @@ export async function POST(req: Request) {
         elapsedSec: num(b.elapsedSec, 0, 24 * 3600),
         gainM: num(b.gainM, -1000, 5000),
         overLimitSec: num(b.overLimitSec, 0, 24 * 3600),
+        // FASE 3: modalidad/terreno saneados contra la lista cerrada
+        // (inválido/ausente → default "ruta" / null, como siempre).
+        modalidad: modalidadDe(b.modalidad),
+        terreno: terrenoDe(b.terreno) ?? null,
       },
     });
     await guardarMetricas(ride.id, b.metrics);
@@ -139,7 +144,9 @@ function num(v: unknown, min: number, max: number, fallback = 0): number {
   return Math.min(max, Math.max(min, n));
 }
 
-/** Corrige el flag de vehículo ("en realidad fui en bici") por clientId. */
+/** Corrige el flag de vehículo ("en realidad fui en bici") por clientId.
+ *  FASE 3: también permite reclasificar modalidad/terreno con reglas
+ *  claras — SOLO esos campos, nunca métricas ni datos de origen GPS. */
 export async function PATCH(req: Request) {
   const cors = corsHeaders(req);
   const me = await getSessionUser(req);
@@ -148,9 +155,13 @@ export async function PATCH(req: Request) {
     const b = (await req.json()) as Record<string, unknown>;
     const clientId = typeof b.clientId === "string" ? b.clientId.slice(0, 64) : "";
     if (!clientId) return NextResponse.json({ error: "Falta clientId." }, { status: 400, headers: cors });
+    const data: Record<string, unknown> = { motorized: b.motorized === true };
+    // modalidad: solo valores de la lista; terrain: lista o null.
+    if ("modalidad" in b) data.modalidad = modalidadDe(b.modalidad);
+    if ("terreno" in b) data.terreno = terrenoDe(b.terreno) ?? null;
     const result = await db.ride.updateMany({
       where: { clientId, userId: me.id },
-      data: { motorized: b.motorized === true },
+      data,
     });
     if (result.count === 0) return NextResponse.json({ error: "Ride no encontrado." }, { status: 404, headers: cors });
     return NextResponse.json({ ok: true }, { headers: cors });

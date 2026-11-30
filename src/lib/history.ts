@@ -45,6 +45,13 @@ export type RideSummary = {
    *  whitelist y no la incluye, así los rides del servidor quedan
    *  intocados. Alimenta la experiencia post-ride (rideId anclado). */
   routeRef?: { id: string; serverId?: string | null; nombre: string; origen: "local" | "publica" };
+  /** FASE 3: modalidad ciclista ("ruta"|"mtb"|"gravel"|"urbano"|
+   *  "cicloturismo"). Ausente en rides históricos → modalidadDe()
+   *  los trata como el default (misma regla del schema Prisma). */
+  modalidad?: string;
+  /** FASE 3: terreno declarado ("asfalto"|"tierra"|"mixto"|"sendero").
+   *  Ausente/null = sin declarar (rides antiguos). */
+  terreno?: string;
 };
 
 const KEY = "cumbre30-history-v1";
