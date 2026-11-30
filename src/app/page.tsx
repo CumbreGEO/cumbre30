@@ -32,6 +32,7 @@ import { HelpTab } from "@/components/HelpTab";
 import { FallOverlay } from "@/components/FallOverlay";
 import ExperienciaPostRide from "@/components/ExperienciaPostRide";
 import { useRideEngine, type Source } from "@/hooks/useRideEngine";
+import { useReglasParque } from "@/hooks/useReglasParque";
 import { useMe } from "@/hooks/useMe";
 import PanelSesionRequerida from "@/components/PanelSesionRequerida";
 import { useNavEngine } from "@/hooks/useNavEngine";
@@ -160,6 +161,11 @@ function GpsChip({ status, simRunning }: { status: string; simRunning: boolean }
 export default function Home() {
   useLang(); // re-render de header/nav al cambiar el idioma
   const ride = useRideEngine();
+  // FASE 1 (ciclocomputador integral): las reglas Parquemet son UN
+  // consumidor del motor, registrado aquí. Sin él el ride funciona
+  // completo en cualquier lugar (geocerca, fiscalización 30, horario,
+  // caída y avisos del parque viven en useReglasParque).
+  const parque = useReglasParque(ride);
   const { me, ready } = useMe();
   const { pro } = useProLicense();
   const [screen, setScreen] = useState<Screen>("ride");
@@ -401,10 +407,10 @@ export default function Home() {
             elapsedSec={ride.elapsedSec}
             gainM={ride.gainM}
             slopePct={ride.slopePct}
-            insidePark={ride.insidePark}
-            speedState={ride.speedState}
-            overLimitSec={ride.overLimitSec}
-            maxInParkKmh={ride.maxInParkKmh}
+            insidePark={parque.insidePark}
+            speedState={parque.speedState}
+            overLimitSec={parque.overLimitSec}
+            maxInParkKmh={parque.maxInParkKmh}
             accuracyM={ride.accuracyM}
             events={ride.events}
             status={status}
@@ -425,6 +431,7 @@ export default function Home() {
             onPause={ride.pause}
             onResume={ride.resume}
             onFinish={finishRide}
+            onSensorSpeed={ride.setVelocidadSensor}
           />
         )}
 
@@ -546,12 +553,14 @@ export default function Home() {
       )}
 
       {/* Detección de caída (2026-11-14): overlay "¿Estás bien?" a nivel
-          de app, activo aunque el ciclista esté en otra pestaña. */}
+          de app, activo aunque el ciclista esté en otra pestaña. La
+          detección vive en el consumidor Parquemet (FASE 1): solo
+          evalúa dentro de la geocerca, igual que siempre. */}
       <FallOverlay
-        alert={ride.fallAlert}
+        alert={parque.fallAlert}
         position={ride.position}
-        onDismiss={ride.dismissFall}
-        onHelp={ride.requestFallHelp}
+        onDismiss={parque.dismissFall}
+        onHelp={parque.requestFallHelp}
       />
     </div>
   );

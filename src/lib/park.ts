@@ -27,10 +27,15 @@
 // ============================================================
 
 import { TRAZABILIDAD_GEOCERCAS, type TrazabilidadGeocerca } from "@/lib/geocercas";
+import type { LatLng } from "./geo";
+
+// FASE 1: el tipo LatLng vive en el núcleo geométrico (geo.ts).
+// Re-exportado por compatibilidad: los importadores de "@/lib/park"
+// siguen compilando sin cambios.
+export type { LatLng };
+
 export const LIMIT_KMH = 30;
 export const CAUTION_KMH = LIMIT_KMH - 3; // aviso previo a los 27 km/h
-
-export type LatLng = { lat: number; lon: number };
 
 /** Polígono real del Parque Metropolitano (OSM way/168227059). */
 export const PARK_POLYGON: LatLng[] = [

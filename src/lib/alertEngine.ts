@@ -12,7 +12,6 @@
 // ============================================================
 
 import { Capacitor } from "@capacitor/core";
-import { LIMIT_KMH } from "./park";
 import { ttsLocale } from "./i18n";
 import { RideNative, isNativeApp } from "./rideNative";
 
@@ -184,18 +183,20 @@ class AlertEngine {
 
   /**
    * Actualiza el tier háptico según la velocidad filtrada actual.
-   * Llamar en cada fix con la velocidad (o null fuera del parque/parado).
-   * Umbrales derivados del límite: LIMIT-5 (25), LIMIT-2 (28), LIMIT (30).
+   * Llamar en cada fix con la velocidad (o null fuera de la zona
+   * fiscalizada/parado). FASE 1: el LÍMITE lo pasa el consumidor
+   * (Parquemet = 30); el motor de alertas ya no conoce el parque.
+   * Umbrales derivados del límite: LÍMITE-5 (25), LÍMITE-2 (28), LÍMITE (30).
    */
-  updateHaptics(kmh: number | null): void {
+  updateHaptics(kmh: number | null, limiteKmh: number): void {
     const tier =
       kmh == null || !this.prefs.vibrationEnabled
         ? 0
-        : kmh >= LIMIT_KMH
+        : kmh >= limiteKmh
           ? 3
-          : kmh >= LIMIT_KMH - 2
+          : kmh >= limiteKmh - 2
             ? 2
-            : kmh >= LIMIT_KMH - 5
+            : kmh >= limiteKmh - 5
               ? 1
               : 0;
     if (tier === this.hapticTier) return;

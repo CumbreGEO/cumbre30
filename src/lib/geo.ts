@@ -1,4 +1,13 @@
-import type { LatLng } from "./park";
+// ============================================================
+// FASE 1 (evolución estratégica): LatLng —el punto geométrico
+// básico de toda la app— vive AQUÍ, en el núcleo geométrico, y
+// ya no en park.ts. park.ts lo re-exporta por compatibilidad, así
+// que los importadores existentes no cambian. El GPS genérico
+// (haversine, Kalman, poligonos) deja de depender del parque.
+// ============================================================
+
+/** Punto geográfico básico (lat/lon en grados decimales). */
+export type LatLng = { lat: number; lon: number };
 
 const R = 6371000; // radio terrestre (m)
 const toRad = (d: number) => (d * Math.PI) / 180;

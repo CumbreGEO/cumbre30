@@ -23,7 +23,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Speedometer } from "@/components/Speedometer";
 import { SensorPanel } from "@/components/SensorPanel";
-import { ACCESOS_CICLISTAS, LIMIT_KMH, PEDALEA_SEGURO } from "@/lib/park";
+import { ACCESOS_CICLISTAS, LIMIT_KMH } from "@/lib/park";
 import { formatClock } from "@/lib/geo";
 import { formatStepRemaining, routeProgress, stepGlyph } from "@/lib/routing";
 import { estadoParque, horaSantiago } from "@/lib/horario";
@@ -81,6 +81,11 @@ type Props = {
   onFinish: () => void;
   /** Abrir el mapa general (pestaña Explorar) desde el minimapa. */
   onOpenMap?: () => void;
+  /** FASE 1 §5: velocidad del sensor de rueda CSC (null al desconectar).
+   *  Pasar este callback HABILITA la fila de emparejamiento del sensor
+   *  en el panel de sensores y conecta la velocidad al ciclocomputador
+   *  (la pantalla la prefiere mientras sea fresca). */
+  onSensorSpeed?: (kmh: number | null) => void;
 };
 
 export { stepGlyph };
@@ -487,7 +492,10 @@ export function RideView(p: Props) {
           al cerrar - desmontarlo mataría las conexiones BLE ya establecidas
           (pulso/rueda se tendrían que re-emparejar en cada apertura). */}
       <div className={sensorOpen ? "" : "hidden"}>
-        <SensorPanel onBpm={onBpm} />
+        {/* FASE 1 §5: onSensorSpeed ahora SÍ se conecta (antes solo onBpm):
+            con la prop presente aparece la fila de emparejamiento CSC y la
+            velocidad de rueda entra al ciclocomputador (uso en el hook). */}
+        <SensorPanel onBpm={onBpm} onSensorSpeed={p.onSensorSpeed} />
       </div>
 
       {/* Panel de Spotify (v1.28.0): App Remote conecta con la app de

@@ -3,17 +3,33 @@
 // ============================================================
 // useRideEngine - adaptador del MOTOR GPS al producto Cumbre30.
 // ------------------------------------------------------------
-// Fase única (2026-11-22): el núcleo de captura, procesamiento,
-// métricas y sesión vive en src/motor/* (agnóstico de React y del
-// parque, reutilizable). Este hook es el CONSUMIDOR:
-//   · inyecta la fuente (nativa/web/sim) y el modo ahorro;
-//   · aplica las reglas del parque San Cristóbal sobre los eventos
-//     del motor (geocercia, accesos, zonas, corredores, bajadas 30,
-//     horario, fiscalización 30 km/h, caída, vehículo);
-//   · publica el estado a la UI de React.
-// El motor ya no contiene reglas del producto ni del parque.
+// FASE 1 (2026-11-30, evolución estratégica a ciclocomputador
+// integral): el ciclocomputador es el PRODUCTO CENTRAL y este hook
+// ya NO contiene ninguna regla del parque San Cristóbal. El núcleo
+// de captura, procesamiento, métricas y sesión vive en src/motor/*
+// (agnóstico de React y de Parquemet, reutilizable); las reglas
+// especializadas (geocerca, accesos, zonas, corredores, bajadas 30,
+// horario, fiscalización 30 km/h, caída) son CONSUMIDORAS que se
+// registran con registrarConsumidor() y viven en
+// src/lib/reglasRideParque.ts + src/hooks/useReglasParque.ts.
+// Sin consumidores registrados, el ciclocomputador funciona
+// completo en cualquier lugar del mundo: nada del ciclo de vida ni
+// de las métricas depende de estar dentro del parque.
 //
-// Correcciones de la auditoría integradas en el núcleo:
+// Responsabilidades genéricas del hook:
+//   · inyecta la fuente (nativa/web/sim) y el modo ahorro;
+//   · curso (rumbo) y huella de vehículo motorizado (genéricos);
+//   · velocidad del sensor de rueda CSC como fuente preferente de
+//     PANTALLA cuando está fresca (setVelocidadSensor, FASE 1 §5 —
+//     antes el callback onSensorSpeed nunca se conectaba);
+//   · ciclo de vida + checkpoint/recuperación + tic de reloj;
+//   · GPS ambiental sin ride + Wake Lock;
+//   · persistencia del resumen (historial + sync). Los campos del
+//     parque del resumen (maxInParkKmh/inParkKm/overLimitSec) los
+//     aporta el consumidor vía extraResumen(): el esquema del
+//     historial, del servidor y de los desafíos no cambia.
+//
+// Correcciones de la auditoría original integradas en el núcleo:
 //   P0-1 checkpoint + recuperación de ride (motor/persistencia),
 //   P0-2 banda muerta de distancia (motor/metricas),
 //   P0-3 altitud nunca 0 + calidad vertical (fuente + metricas),
@@ -24,22 +40,10 @@
 // ============================================================
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  CAUTION_KMH,
-  GATES,
-  LIMIT_KMH,
-  PARK_POLYGON,
-  RISK_ZONES,
-  type LatLng,
-} from "@/lib/park";
-import { haversineM, bearingDeg, pointInPolygon, distToPolygonM } from "@/lib/geo";
-import { PARK_HOURS } from "@/lib/park";
-import { estadoParque, minutosParaCierre, cierraHoraTexto } from "@/lib/horario";
-import { GATE_PIO_NONO, PUENTE_TUPAHUE_CUMBRE, enCorredorPioNono } from "@/lib/reglasParque";
+import { haversineM, bearingDeg, type LatLng } from "@/lib/geo";
 import { alerts } from "@/lib/alertEngine";
-import { FallDetector, fallConfigOn } from "@/lib/fallDetect";
 import { saltarFix, wakeLockSuspendido } from "@/lib/rideBateria";
-import { t, vozHoraCierre, vozHoras } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { RideNative, isNativeApp } from "@/lib/rideNative";
 import { saveRide, type RideSummary, type TrackPt } from "@/lib/history";
 import { computeRideMetrics } from "@/lib/rideMetrics";
@@ -75,32 +79,56 @@ export type RecuperacionPendiente = {
   fuente: "nativa" | "web" | "sim";
 };
 
+/** Extras opacos que viajan en el checkpoint del motor (contadores
+ *  propios del hook + los de los consumidores especializados). */
+export type ExtraCheckpoint = Record<string, number | boolean | string | null>;
+
+/** Contexto de un fix aceptado que se entrega a los consumidores
+ *  especializados (mismo objeto que consume ReglasRideParque). */
+export type CtxFixConsumidor = {
+  fix: FixBruto;
+  /** Fix aceptado previo (para deltas); null al comienzo. */
+  previo: FixBruto | null;
+  velKmh: number;
+  dtSec: number;
+  pendientePct: number;
+  /** Pausa manual activa: no acumular ni avisar. */
+  pausada: boolean;
+  /** FSM del motor en "corriendo" (la auto-pausa da false). */
+  corriendo: boolean;
+};
+
+/** Consumidor especializado del ciclocomputador (FASE 1). Parquemet
+ *  es UN consumidor (useReglasParque); otro parque u otro módulo
+ *  registra el suyo sin tocar este hook ni el motor. */
+export type ConsumidorRide = {
+  /** Fix validado del motor (~1 Hz). */
+  alFix?(ctx: CtxFixConsumidor): void;
+  /** Nuevo ride (botón Iniciar): avisos de arranque tras el reset. */
+  alIniciar?(): void;
+  /** Pausa manual. */
+  alPausar?(): void;
+  /** Reanudación manual. */
+  alReanudar?(): void;
+  /** Ride interrumpido retomado: restaurar contadores del checkpoint. */
+  alRetomar?(extra: ExtraCheckpoint | undefined): void;
+  /** Reset general al finalizar (y limpiar estados de UI propios). */
+  alReiniciar?(): void;
+  /** Contadores propios para el checkpoint del motor. */
+  extraCheckpoint?(): ExtraCheckpoint | undefined;
+  /** Campos del RideSummary que dependen del consumidor. */
+  extraResumen?(): Partial<Pick<RideSummary, "maxInParkKmh" | "inParkKm" | "overLimitSec">> | undefined;
+};
+
 const TICK_MS = 500;
+/** Ventana de frescura de la velocidad del sensor de rueda CSC: los
+ *  sensores solo emiten con la rueda girando, así que una lectura
+ *  más vieja que esto deja de representar la velocidad actual. */
+const SENSOR_FRESH_MS = 3000;
 
 function pushEvent(list: RideEvent[], ev: RideEvent): RideEvent[] {
   return [...list.slice(-40), ev];
 }
-
-/** Zona de riesgo → clave de voz i18n (los nombres propios quedan en park.ts). */
-const ZONA_KEY: Record<string, string> = {
-  "anahuac": "zona.anahuac",
-  "antiluen": "zona.antiluen",
-  "jardin-japones": "zona.jardinJapones",
-  "salida-pv": "zona.salidaPv",
-  "zoologico": "zona.zoologico",
-};
-
-/** Contadores del CONSUMIDOR (reglas del parque) que viajan en el
- *  checkpoint del motor para sobrevivir a una recuperación. */
-type ExtrasParque = {
-  overSec: number;
-  maxInParkKmh: number | null;
-  parkDistanceM: number;
-  vehSec: number;
-  vehStreakMax: number;
-  limiteEstado: SpeedState;
-  dentro: boolean;
-};
 
 export function useRideEngine() {
   const [status, setStatus] = useState<RideStatus>("idle");
@@ -115,10 +143,6 @@ export function useRideEngine() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [gainM, setGainM] = useState(0);
   const [slopePct, setSlopePct] = useState(0);
-  const [insidePark, setInsidePark] = useState(false);
-  const [speedState, setSpeedState] = useState<SpeedState>("ok");
-  const [overLimitSec, setOverLimitSec] = useState(0);
-  const [maxInParkKmh, setMaxInParkKmh] = useState<number | null>(null);
   const [events, setEvents] = useState<RideEvent[]>([]);
   const [track, setTrack] = useState<LatLng[]>([]);
   const [position, setPosition] = useState<LatLng | null>(null);
@@ -131,9 +155,6 @@ export function useRideEngine() {
   const [pendingConfirm, setPendingConfirm] = useState<RideSummary | null>(null);
   const pendingRef = useRef<RideSummary | null>(null);
   useEffect(() => { pendingRef.current = pendingConfirm; }, [pendingConfirm]);
-  // Detección de caída: alerta viva para el overlay "¿Estás bien?"
-  // (se renderiza a nivel de app en page.tsx).
-  const [fallAlert, setFallAlert] = useState<{ at: number; help: boolean } | null>(null);
   // Fase F (v2.1 §8): resumen del ride recién cerrado — con routeRef
   // cuando había una ruta proyectada al cerrar. Solo alimenta el
   // prompt de experiencia post-ride; el ride mismo no cambia.
@@ -141,37 +162,15 @@ export function useRideEngine() {
   // Recuperación de ride interrumpido (checkpoint del motor).
   const [recuperacion, setRecuperacion] = useState<RecuperacionPendiente | null>(null);
 
-  // --- refs del consumidor (reglas del parque) ---
-  const park = useRef({
-    lastFix: null as FixBruto | null, // fix aceptado previo (deltas del parque)
-    parkDistanceM: 0,
-    overSec: 0,
-    inside: false,
-    state: "ok" as SpeedState,
-    zoneLastTrigger: {} as Record<string, number>,
-    gateLastTrigger: {} as Record<string, number>,
-    // Huella de vehículo motorizado: ver lib/vehicleDetect.
-    vehSec: 0,
-    vehStreakSec: 0,
-    vehStreakMax: 0,
-    vehNotified: false,
-    // Reglas direccionales del cliente (2026-11-12).
-    pioPrevD: null as number | null,
-    pioStreak: 0,
-    pioStreakD: null as number | null,
-    pioLastTrigger: 0,
-    puentePrevD: null as number | null,
-    puenteStreak: 0,
-    puenteStreakD: null as number | null,
-    puenteLastTrigger: 0,
-    // Bajadas fiscalizadas + horario al límite (2026-11-13).
-    b30Mod: null as typeof import("@/lib/bajadas30") | null,
-    b30LastTrigger: {} as Record<string, number>,
-    horarioLastCheck: 0,
-    horarioVoiceLast: {} as Record<string, number>,
-    // Detección de caída (GPS).
-    fall: new FallDetector(),
-  });
+  // --- huella de vehículo motorizado (GENÉRICA, ver lib/vehicleDetect):
+  // funciona en cualquier lugar, no es una regla del parque. ---
+  const veh = useRef({ sec: 0, streakSec: 0, streakMax: 0, notified: false });
+  // Fix aceptado previo (curso derivado y deltas de los consumidores).
+  const prevFixRef = useRef<FixBruto | null>(null);
+  // Consumidores especializados registrados (Parquemet, u otro parque).
+  const consumidores = useRef<Set<ConsumidorRide>>(new Set());
+  // Velocidad del sensor de rueda CSC (última lectura y su hora).
+  const sensorRef = useRef<{ kmh: number; t: number } | null>(null);
 
   // --- motor (núcleo reutilizable) ---
   const motorRef = useRef<MotorGPS | null>(null);
@@ -198,298 +197,47 @@ export function useRideEngine() {
     setEvents((prev) => pushEvent(prev, { t: Date.now(), kind, text }));
   }, []);
 
-  const dismissFall = useCallback(() => {
-    setFallAlert(null);
-    logEvent("info", t("log.caidaBien"));
-  }, [logEvent]);
-  const requestFallHelp = useCallback(() => {
-    setFallAlert((prev) => (prev ? { ...prev, help: true } : prev));
-    logEvent("danger", t("log.caidaAyuda"));
-  }, [logEvent]);
-
-  /** Contadores del parque actuales (para el checkpoint del motor). */
-  const extrasParque = useCallback((): ExtrasParque => {
-    const p = park.current;
-    return {
-      overSec: p.overSec,
-      maxInParkKmh: maxInParkRef.current,
-      parkDistanceM: p.parkDistanceM,
-      vehSec: p.vehSec,
-      vehStreakMax: p.vehStreakMax,
-      limiteEstado: p.state,
-      dentro: p.inside,
+  /** Registra un consumidor especializado (FASE 1). Devuelve la
+   *  des-suscripción. Estable entre renders. */
+  const registrarConsumidor = useCallback((c: ConsumidorRide) => {
+    consumidores.current.add(c);
+    return () => {
+      consumidores.current.delete(c);
     };
   }, []);
 
-  /** Reglas del PARQUE sobre un fix validado del motor. Todo lo que
-   *  depende del producto vive aquí; el núcleo no sabe nada de esto. */
-  const reglasParque = useCallback((fix: FixBruto, velKmh: number, dtSec: number, pendientePct: number) => {
-    const p = park.current;
-    const e = getMotor();
+  /** Velocidad del sensor de rueda CSC (FASE 1 §5): kmh por lectura,
+   *  null al desconectar. Mientras la lectura sea fresca (rueda
+   *  girando), la PANTALLA prefiere el sensor al GPS — sin el lag del
+   *  filtro GPS (etiqueta «sustituye GPS» del panel). Las métricas
+   *  guardadas y las alertas siguen del motor GPS (ver informe FASE 1). */
+  const setVelocidadSensor = useCallback((kmh: number | null) => {
+    sensorRef.current = kmh === null ? null : { kmh, t: Date.now() };
+  }, []);
 
-    // Rumbo (v1.12.8): bearing nativo con avance ≥4 km/h; en web,
-    // derivado por delta con avance real (≥4 km/h y ≥3 m).
-    const previo = p.lastFix;
-    let course: number | null = null;
-    if (fix.bearing !== null && velKmh >= 4) course = fix.bearing;
-    else if (!fix.bearing && previo && velKmh >= 4) {
-      const dd = haversineM(previo, fix);
-      if (dd >= 3) course = bearingDeg(previo, fix);
+  /** Velocidad a mostrar: sensor CSC fresco tiene prioridad sobre GPS. */
+  function velocidadVisible(gpsKmh: number): number {
+    const s = sensorRef.current;
+    return s !== null && Date.now() - s.t <= SENSOR_FRESH_MS ? s.kmh : gpsKmh;
+  }
+
+  /** Contadores combinados para el checkpoint del motor: los genéricos
+   *  del hook (vehículo) + los de cada consumidor registrado. */
+  const aplicarExtras = useCallback(() => {
+    let extra: ExtraCheckpoint = { vehSec: veh.current.sec, vehStreakMax: veh.current.streakMax };
+    for (const c of consumidores.current) {
+      const ex = c.extraCheckpoint?.();
+      if (ex) extra = { ...extra, ...ex };
     }
-    setCourse(course);
-
-    // PAUSA (manual o auto): el GPS sigue vivo pero no se acumula ni
-    // se avisa. Solo posición/precisión y continuidad del fix previo.
-    if (e.estado === "pausada") {
-      setAccuracyM(fix.accuracyM);
-      setPosition(fix);
-      p.lastFix = fix;
-      return;
-    }
-
-    const dt = dtSec;
-
-    // Vehículo motorizado (huella, decisión al guardar)
-    if (velKmh > VEH_LIMIT_KMH) {
-      p.vehSec += dt;
-      p.vehStreakSec += dt;
-      if (p.vehStreakSec > p.vehStreakMax) p.vehStreakMax = p.vehStreakSec;
-      if (!p.vehNotified && (p.vehStreakMax >= VEH_STREAK_SEC || p.vehSec >= VEH_TOTAL_SEC)) {
-        p.vehNotified = true;
-        logEvent("warn", t("log.vehiculo"));
-      }
-    } else {
-      p.vehStreakSec = 0;
-    }
-
-    // Geofence del parque con HISTERÉSIS (18 m al borde)
-    const rawInside = pointInPolygon(fix, PARK_POLYGON);
-    const dFront = distToPolygonM(fix, PARK_POLYGON);
-    const GEO_HISTERESIS_M = 18;
-    const inside = p.inside
-      ? rawInside || dFront > GEO_HISTERESIS_M
-      : rawInside && dFront > GEO_HISTERESIS_M;
-    if (inside !== p.inside) {
-      p.inside = inside;
-      setInsidePark(inside);
-      if (inside) {
-        logEvent("info", t("log.ingresoParque"));
-        alerts.speak("park-in", t("voz.ingresandoParque"), 4);
-      } else {
-        logEvent("info", t("log.salidaParque"));
-        alerts.speak("park-out", t("voz.saliendoParque"), 4);
-      }
-    }
-    if (inside && previo) {
-      const dValid = haversineM(previo, fix);
-      // km del parque con el mismo criterio de movimiento unificado del
-      // motor (2.5 km/h): en reposo la deriva no suma km del parque.
-      if (dValid < 100 && fix.accuracyM < 60 && velKmh > 2.5) {
-        p.parkDistanceM += dValid;
-      }
-    }
-
-    // Accesos (< 80 m) con cooldown
-    for (const gate of GATES) {
-      const dg = haversineM(fix, gate.position);
-      const last = p.gateLastTrigger[gate.id] ?? 0;
-      if (dg < 80 && fix.t - last > 120_000) {
-        p.gateLastTrigger[gate.id] = fix.t;
-        const cerrado = !estadoParque(new Date(fix.t)).abierto;
-        if (cerrado) {
-          logEvent("gate", t("log.cercaGateCerrado", gate.name));
-          alerts.speak(`gate-${gate.id}`, t("voz.parqueCerrado"), 60);
-        } else if (gate.ciclistas) {
-          logEvent("gate", t("log.cercaGateCiclistas", gate.name));
-          alerts.speak(`gate-${gate.id}`, t("voz.accesoExclusivo"), 60);
-        } else {
-          logEvent("gate", t("log.cercaGateNoBici", gate.name));
-          alerts.speak(`gate-${gate.id}`, t("voz.accesoNoBici"), 60);
-        }
-      }
-    }
-
-    // Zonas de riesgo
-    for (const zone of RISK_ZONES) {
-      const dz = haversineM(fix, zone.position);
-      const last = p.zoneLastTrigger[zone.id] ?? 0;
-      if (dz >= zone.radiusM && dz < zone.radiusM + 100 && fix.t - last > 150_000) {
-        p.zoneLastTrigger[zone.id] = fix.t;
-        logEvent("zone", t("log.zona100", zone.name));
-        alerts.speak(`zone-approach-${zone.id}`, t("voz.zona100", zone.name), 30);
-      }
-      if (dz < zone.radiusM && fix.t - last > 150_000) {
-        p.zoneLastTrigger[zone.id] = fix.t;
-        logEvent("zone", t("log.zonaRiesgo", zone.name));
-        const zk = ZONA_KEY[zone.id];
-        alerts.speak(`zone-${zone.id}`, zk ? t(zk) : zone.voice, 10);
-        alerts.beepTriple();
-      }
-    }
-
-    // Reglas direccionales (Pío Nono bajada / puente Tupahue)
-    if (inside && velKmh > 1.5) {
-      const dPio = haversineM(fix, GATE_PIO_NONO);
-      const dPioPrev = p.pioPrevD;
-      if (enCorredorPioNono(fix.lat, fix.lon) && dPio < 2100) {
-        if (dPioPrev !== null && dPio < dPioPrev - 1) {
-          p.pioStreak += 1;
-          const dPioStart = p.pioStreakD ?? dPioPrev;
-          if (p.pioStreak >= 3 && dPioStart - dPio >= 15 && dPio < 1500 && fix.t - p.pioLastTrigger > 180_000) {
-            p.pioLastTrigger = fix.t;
-            p.pioStreak = 0;
-            p.pioStreakD = null;
-            logEvent("warn", t("log.pioBajada"));
-            alerts.speak("pio-bajada", t("voz.pioBajada"), 30);
-          }
-        } else if (dPioPrev !== null && dPio > dPioPrev + 1) {
-          p.pioStreak = 0;
-          p.pioStreakD = null;
-        }
-        p.pioPrevD = dPio;
-      } else {
-        p.pioPrevD = null;
-        p.pioStreak = 0;
-        p.pioStreakD = null;
-      }
-      if (estadoParque(new Date(fix.t)).nivel === "tupa") {
-        const dPuen = haversineM(fix, PUENTE_TUPAHUE_CUMBRE);
-        const dPuenPrev = p.puentePrevD;
-        if (dPuen < 500) {
-          if (dPuenPrev !== null && dPuen < dPuenPrev - 1) {
-            p.puenteStreak += 1;
-            const dPuenStart = p.puenteStreakD ?? dPuenPrev;
-            if (p.puenteStreak >= 3 && dPuenStart - dPuen >= 12 && fix.t - p.puenteLastTrigger > 180_000) {
-              p.puenteLastTrigger = fix.t;
-              p.puenteStreak = 0;
-              p.puenteStreakD = null;
-              logEvent("warn", t("log.corteCumbre"));
-              alerts.speak("corte-cumbre", `${t("aviso.msgTupahue")} ${t("voz.corteCumbreAlt")}`, 30);
-            }
-          } else if (dPuenPrev !== null && dPuen > dPuenPrev + 1) {
-            p.puenteStreak = 0;
-            p.puenteStreakD = null;
-          }
-          p.puentePrevD = dPuen;
-        } else {
-          p.puentePrevD = null;
-          p.puenteStreak = 0;
-          p.puenteStreakD = null;
-        }
-      } else {
-        p.puentePrevD = null;
-        p.puenteStreak = 0;
-        p.puenteStreakD = null;
-      }
-    } else {
-      p.pioPrevD = null;
-      p.pioStreak = 0;
-      p.pioStreakD = null;
-      p.puentePrevD = null;
-      p.puenteStreak = 0;
-      p.puenteStreakD = null;
-    }
-
-    // Bajadas fiscalizadas (30 km/h) con pendiente del MOTOR
-    if (inside && velKmh > 3 && pendientePct < -0.8 && p.b30Mod) {
-      const hit = p.b30Mod.enBajada30(fix.lat, fix.lon);
-      if (hit && fix.t - (p.b30LastTrigger[hit.id] ?? 0) > 240_000) {
-        p.b30LastTrigger[hit.id] = fix.t;
-        logEvent("warn", t("log.bajada30", hit.nombre));
-        alerts.speak(`b30-${hit.id}`, t("voz.bajada30"), 30);
-      }
-    }
-
-    // Horario al límite
-    if (inside && fix.t - p.horarioLastCheck > 30_000) {
-      p.horarioLastCheck = fix.t;
-      const mC = minutosParaCierre(new Date(fix.t));
-      if (mC <= 0) {
-        if (fix.t - (p.horarioVoiceLast["cerrado"] ?? 0) > 600_000) {
-          p.horarioVoiceLast["cerrado"] = fix.t;
-          logEvent("danger", t("log.parqueCerrado", cierraHoraTexto()));
-          alerts.speak("horario-cerrado", t("voz.parqueYaCerro", vozHoraCierre()), 60);
-        }
-      } else if (mC <= 30) {
-        if (fix.t - (p.horarioVoiceLast["proximo"] ?? 0) > 600_000) {
-          p.horarioVoiceLast["proximo"] = fix.t;
-          const min5 = Math.max(5, Math.round(mC / 5) * 5);
-          logEvent("warn", t("log.horarioLimite", cierraHoraTexto(), mC));
-          alerts.speak("horario-proximo", t("voz.cierreProximo", vozHoraCierre(), min5), 60);
-        }
-      }
-    }
-
-    // Detección de caída (GPS puro): corre en corriendo Y autoPausada
-    // (la inmovilidad post-golpe también pausa el motor), no en pausa manual.
-    if (fallConfigOn()) {
-      const trig = p.fall.update({ lat: fix.lat, lon: fix.lon, speedKmh: velKmh, t: fix.t });
-      if (trig) {
-        setFallAlert({ at: Date.now(), help: false });
-        logEvent("danger", t("log.caidaDetectada"));
-        alerts.speak("fall", t("voz.posibleCaida"), 3);
-        if (isNativeApp()) {
-          void RideNative.vibrate({ pattern: [0, 400, 200, 400, 200, 400], repeat: 0 }).catch(() =>
-            navigator.vibrate?.([400, 200, 400])
-          );
-        } else {
-          navigator.vibrate?.([400, 200, 400, 200, 400]);
-        }
-      }
-    }
-
-    // Máquina de estados de velocidad (fiscalización 30 km/h)
-    let nextState: SpeedState = "ok";
-    if (p.inside) {
-      switch (p.state) {
-        case "ok":
-          nextState = velKmh >= LIMIT_KMH ? "over" : velKmh >= CAUTION_KMH ? "caution" : "ok";
-          break;
-        case "caution":
-          if (velKmh >= LIMIT_KMH) nextState = "over";
-          else if (velKmh < CAUTION_KMH - 0.6) nextState = "ok";
-          else nextState = "caution";
-          break;
-        case "over":
-          if (velKmh < LIMIT_KMH - 0.6) nextState = velKmh >= CAUTION_KMH ? "caution" : "ok";
-          else nextState = "over";
-          break;
-      }
-    }
-    if (p.inside && velKmh >= LIMIT_KMH) p.overSec += dt;
-    alerts.updateHaptics(p.inside && e.estado === "corriendo" ? velKmh : null);
-
-    if (nextState !== p.state) {
-      if (nextState === "caution") {
-        alerts.startCaution();
-        alerts.speak("caution", t("voz.precaucion", Math.round(velKmh)), 10);
-        logEvent("warn", t("log.precaucion", Math.round(velKmh)));
-      } else if (nextState === "over") {
-        alerts.startOver();
-        alerts.speak("over", t("voz.exceso"), 6);
-        logEvent("danger", t("log.exceso", Math.round(velKmh)));
-      } else {
-        alerts.stopAll();
-        if (p.state !== "ok") logEvent("info", t("log.velocidadOk"));
-      }
-      p.state = nextState;
-      setSpeedState(nextState);
-    }
-
-    // Publicar estado de UI derivado del parque + contadores
-    setOverLimitSec(p.overSec);
-    if (p.inside) setMaxInParkKmh((m) => Math.max(m ?? 0, velKmh));
-    // contadores del consumidor al checkpoint del motor
-    e.setExtra(extrasParque());
-    p.lastFix = fix;
-  }, [logEvent, extrasParque]);
+    getMotor().setExtra(extra);
+  }, []);
 
   /** Publicación de UI del estado del MOTOR (fixes, métricas, track). */
   const publicarMotor = useCallback((fix: FixBruto, velKmh: number, m: {
     distanciaM: number; movingSec: number; elapsedSec: number; velMaxKmh: number;
     gainM: number; pendientePct: number;
   }) => {
-    setSpeedKmh(velKmh);
+    setSpeedKmh(velocidadVisible(velKmh));
     setMaxKmh((mx) => Math.max(mx, velKmh));
     setAvgKmh(m.movingSec > 2 ? (m.distanciaM / m.movingSec) * 3.6 : 0);
     setDistanceKm(m.distanciaM / 1000);
@@ -505,7 +253,9 @@ export function useRideEngine() {
   }, []);
 
   /** Despachador de eventos del motor (referencia mutable: sin cierres
-   *  obsoletos entre renders). */
+   *  obsoletos entre renders). Curso y vehículo —genéricos— corren
+   *  aquí; los consumidores especializados van al final, igual que
+  *  cuando las reglas del parque vivían dentro del hook. */
   const eventoRef = useRef<(e: EventoMotor) => void>(() => undefined);
   eventoRef.current = (e: EventoMotor) => {
     switch (e.tipo) {
@@ -518,7 +268,47 @@ export function useRideEngine() {
           gainM: e.metricas.gainM,
           pendientePct: e.metricas.pendientePct,
         });
-        reglasParque(e.fix, e.velKmh, e.dtSec, e.metricas.pendientePct);
+        // Rumbo (v1.12.8): bearing nativo con avance ≥4 km/h; en web,
+        // derivado por delta con avance real (≥4 km/h y ≥3 m).
+        const previo = prevFixRef.current;
+        let curso: number | null = null;
+        if (e.fix.bearing !== null && e.velKmh >= 4) curso = e.fix.bearing;
+        else if (!e.fix.bearing && previo && e.velKmh >= 4) {
+          const dd = haversineM(previo, e.fix);
+          if (dd >= 3) curso = bearingDeg(previo, e.fix);
+        }
+        setCourse(curso);
+        // Huella de vehículo motorizado (genérica; la pausa no acumula)
+        const pausada = e.estado === "pausada";
+        if (!pausada) {
+          const v = veh.current;
+          if (e.velKmh > VEH_LIMIT_KMH) {
+            v.sec += e.dtSec;
+            v.streakSec += e.dtSec;
+            if (v.streakSec > v.streakMax) v.streakMax = v.streakSec;
+            if (!v.notified && (v.streakMax >= VEH_STREAK_SEC || v.sec >= VEH_TOTAL_SEC)) {
+              v.notified = true;
+              logEvent("warn", t("log.vehiculo"));
+            }
+          } else {
+            v.streakSec = 0;
+          }
+        }
+        // Consumidores especializados (p. ej. Parquemet): mismos datos
+        // que recibía la regla cuando vivía dentro de este hook.
+        for (const c of consumidores.current) {
+          c.alFix?.({
+            fix: e.fix,
+            previo,
+            velKmh: e.velKmh,
+            dtSec: e.dtSec,
+            pendientePct: e.metricas.pendientePct,
+            pausada,
+            corriendo: e.estado === "corriendo",
+          });
+        }
+        prevFixRef.current = e.fix;
+        if (!pausada) aplicarExtras();
         break;
       }
       case "estado": {
@@ -540,38 +330,12 @@ export function useRideEngine() {
     }
   };
 
-  // Refs espejo para leer los máximos al guardar y al checkpointear
-  const maxRef = useRef(0);
-  const maxInParkRef = useRef<number | null>(null);
-  useEffect(() => { maxRef.current = maxKmh; }, [maxKmh]);
-  useEffect(() => { maxInParkRef.current = maxInParkKmh; }, [maxInParkKmh]);
-
-  const resetParque = useCallback(() => {
-    const p = park.current;
-    p.lastFix = null;
-    p.parkDistanceM = 0;
-    p.overSec = 0;
-    p.inside = false;
-    p.state = "ok";
-    p.zoneLastTrigger = {};
-    p.gateLastTrigger = {};
-    p.vehSec = 0;
-    p.vehStreakSec = 0;
-    p.vehStreakMax = 0;
-    p.vehNotified = false;
-    p.pioPrevD = null;
-    p.pioStreak = 0;
-    p.pioStreakD = null;
-    p.pioLastTrigger = 0;
-    p.puentePrevD = null;
-    p.puenteStreak = 0;
-    p.puenteStreakD = null;
-    p.puenteLastTrigger = 0;
-    p.b30Mod = null;
-    p.b30LastTrigger = {};
-    p.horarioLastCheck = 0;
-    p.horarioVoiceLast = {};
-    p.fall.reset();
+  const resetVehiculo = useCallback(() => {
+    const v = veh.current;
+    v.sec = 0;
+    v.streakSec = 0;
+    v.streakMax = 0;
+    v.notified = false;
   }, []);
 
   /** Fuente según origen, envuelta con el modo ahorro: el consumidor
@@ -601,7 +365,7 @@ export function useRideEngine() {
 
   const start = useCallback((src: Source) => {
     alerts.unlock();
-    resetParque();
+    resetVehiculo();
     const e = getMotor();
     // sesión previa (si la hubiese) se cierra sin guardar
     e.detener();
@@ -615,52 +379,36 @@ export function useRideEngine() {
     setElapsedSec(0);
     setGainM(0);
     setSlopePct(0);
-    setInsidePark(false);
-    setSpeedState("ok");
-    setOverLimitSec(0);
-    setMaxInParkKmh(null);
     setAccuracyM(null);
     setPosition(null);
-    setFallAlert(null);
     setResumenCerrado(null);
     setAutoPausada(false);
     setStatus("running");
     setRecuperacion(null);
+    prevFixRef.current = null;
+    sensorRef.current = null;
     logEvent("info", src === "gps" ? t("log.rideGps") : t("log.rideDemo"));
-    // Corredores de las bajadas 30: carga perezosa
-    void import("@/lib/bajadas30")
-      .then((m) => { park.current.b30Mod = m; })
-      .catch(() => { /* sin detección de bajadas esta sesión */ });
-    // Aviso de horario al INICIAR
-    const mInicio = minutosParaCierre();
-    if (mInicio <= 0) {
-      logEvent("warn", t("log.fueraHorario", t("aviso.msgCierre")));
-      alerts.speak("horario-inicio", t("voz.fueraHorario", vozHoras().abre, vozHoraCierre()), 4);
-    } else if (mInicio <= 30) {
-      logEvent("warn", t("log.horarioInicio", cierraHoraTexto(), mInicio));
-      alerts.speak("horario-inicio", t("voz.cierreProximo", vozHoraCierre(), Math.max(5, Math.round(mInicio / 5) * 5)), 4);
-    }
+    // Consumidores: reset + avisos de arranque (p. ej. horario del parque)
+    for (const c of consumidores.current) c.alIniciar?.();
     if (!wakeLockSuspendido()) void alerts.requestWakeLock();
-    e.setExtra(extrasParque());
+    aplicarExtras();
     e.iniciar(crearFuente(src));
-  }, [logEvent, resetParque, extrasParque, crearFuente]);
+  }, [logEvent, resetVehiculo, aplicarExtras, crearFuente]);
 
   /** Retoma un ride interrumpido desde el checkpoint del motor. */
   const retomarRide = useCallback(() => {
     const e = getMotor();
     const cp = e.leerRecuperacion();
     if (!cp) return;
-    resetParque();
-    // restaura contadores del parque guardados en el checkpoint
-    const ex = (cp.extra ?? {}) as Partial<ExtrasParque>;
-    const maxInParkRest = typeof ex.maxInParkKmh === "number" ? ex.maxInParkKmh : null;
-    park.current.overSec = typeof ex.overSec === "number" ? ex.overSec : 0;
-    park.current.parkDistanceM = typeof ex.parkDistanceM === "number" ? ex.parkDistanceM : 0;
-    park.current.vehSec = typeof ex.vehSec === "number" ? ex.vehSec : 0;
-    park.current.vehStreakMax = typeof ex.vehStreakMax === "number" ? ex.vehStreakMax : 0;
-    park.current.state = ex.limiteEstado === "caution" || ex.limiteEstado === "over" ? ex.limiteEstado : "ok";
-    park.current.inside = ex.dentro === true;
-    maxInParkRef.current = maxInParkRest;
+    // restaura contadores genéricos guardados en el checkpoint
+    const ex = (cp.extra ?? {}) as ExtraCheckpoint;
+    const v = veh.current;
+    v.sec = typeof ex.vehSec === "number" ? ex.vehSec : 0;
+    v.streakSec = 0;
+    v.streakMax = typeof ex.vehStreakMax === "number" ? ex.vehStreakMax : 0;
+    v.notified = false;
+    // consumidores: restauran SUS contadores del mismo checkpoint
+    for (const c of consumidores.current) c.alRetomar?.(ex);
     const src: Source = cp.fuente === "sim" ? "sim" : "gps";
     setSource(src);
     setEvents([]);
@@ -672,26 +420,20 @@ export function useRideEngine() {
     setElapsedSec(cp.metricas.elapsedSec);
     setGainM(cp.metricas.gainM);
     setSlopePct(cp.metricas.pendientePct);
-    setInsidePark(ex.dentro === true);
-    setSpeedState(park.current.state);
-    setOverLimitSec(park.current.overSec);
-    setMaxInParkKmh(maxInParkRest);
     setAccuracyM(null);
     setPosition(null);
-    setFallAlert(null);
     setResumenCerrado(null);
     setAutoPausada(cp.estado === "autoPausada");
     setStatus("running");
     setRecuperacion(null);
+    prevFixRef.current = null;
+    sensorRef.current = null;
     logEvent("info", t("log.rideRetomado"));
-    void import("@/lib/bajadas30")
-      .then((m) => { park.current.b30Mod = m; })
-      .catch(() => undefined);
     if (!wakeLockSuspendido()) void alerts.requestWakeLock();
     // track de UI desde el checkpoint
     for (const pt of cp.track) setTrack((tr) => [...tr.slice(-6000), { lat: pt[0], lon: pt[1] }]);
     e.retomar(cp, crearFuente(src));
-  }, [logEvent, resetParque, crearFuente]);
+  }, [logEvent, crearFuente]);
 
   /** Descarta un ride interrumpido (borra el checkpoint). */
   const descartarRecuperacion = useCallback(() => {
@@ -728,11 +470,9 @@ export function useRideEngine() {
     const e = getMotor();
     if (e.estado !== "corriendo" && e.estado !== "autoPausada") return;
     e.pausar();
-    park.current.state = "ok";
-    park.current.fall.reset(); // pausa esperada: no confundir con caída
+    for (const c of consumidores.current) c.alPausar?.();
     alerts.stopAll();
     setStatus("paused");
-    setSpeedState("ok");
     setSpeedKmh(0);
     setAutoPausada(false);
     logEvent("info", t("log.pausa"));
@@ -742,7 +482,7 @@ export function useRideEngine() {
     const e = getMotor();
     if (e.estado !== "pausada" && e.estado !== "autoPausada") return;
     e.reanudar();
-    park.current.fall.reset(); // re-arma desde cero tras la pausa
+    for (const c of consumidores.current) c.alReanudar?.();
     setStatus("running");
     setAutoPausada(false);
     logEvent("info", t("log.reanudado"));
@@ -751,10 +491,8 @@ export function useRideEngine() {
   const stop = useCallback(() => {
     const e = getMotor();
     const snap = e.detener();
-    setFallAlert(null);
     alerts.stopAll();
     alerts.releaseWakeLock();
-    const p = park.current;
     // Un ride pausado también se guarda: la pausa no borra lo pedaleado.
     const m = snap?.metricas;
     if (m && (m.distanciaM > 50 || m.elapsedSec > 10)) {
@@ -762,8 +500,8 @@ export function useRideEngine() {
       const vehicleSuspect =
         source === "gps" &&
         isMotorizedRide({
-          vehSec: p.vehSec,
-          vehStreakSec: p.vehStreakMax,
+          vehSec: veh.current.sec,
+          vehStreakSec: veh.current.streakMax,
           avgKmh: movingAvg,
           movingSec: m.movingSec,
           maxKmh: m.velMaxKmh,
@@ -776,18 +514,26 @@ export function useRideEngine() {
       ]);
       const metrics =
         source === "gps" && trackPts.length > 2 ? computeRideMetrics(trackPts, getRideWeights()) : null;
+      // Campos que dependen de consumidores especializados (Parquemet):
+      // sin consumidor registrado quedan como siempre en rides fuera del
+      // parque (null / 0) — el esquema del historial no cambia.
+      let extrasResumen: Partial<Pick<RideSummary, "maxInParkKmh" | "inParkKm" | "overLimitSec">> = {};
+      for (const c of consumidores.current) {
+        const ex = c.extraResumen?.();
+        if (ex) extrasResumen = { ...extrasResumen, ...ex };
+      }
       const summary: RideSummary = conRouteRef({
         id: crypto.randomUUID(),
         dateISO: new Date().toISOString(),
         source: source,
         distanceKm: m.distanciaM / 1000,
         maxKmh: m.velMaxKmh,
-        maxInParkKmh: maxInParkRef.current,
-        inParkKm: Number((p.parkDistanceM / 1000).toFixed(2)),
+        maxInParkKmh: extrasResumen.maxInParkKmh ?? null,
+        inParkKm: extrasResumen.inParkKm ?? 0,
         avgKmh: movingAvg,
         elapsedSec: m.elapsedSec,
         gainM: m.gainM,
-        overLimitSec: p.overSec,
+        overLimitSec: extrasResumen.overLimitSec ?? 0,
         motorized: vehicleSuspect || undefined,
         metrics: metrics ?? undefined,
         track: source === "gps" && trackPts.length > 1 ? trackPts : undefined,
@@ -799,13 +545,13 @@ export function useRideEngine() {
       if (metrics) void augmentRideOffRoad(summary, (s) => void syncRideAfterSave(s));
       if (vehicleSuspect) setPendingConfirm(summary);
     }
-    resetParque();
+    for (const c of consumidores.current) c.alReiniciar?.();
+    resetVehiculo();
     setStatus("idle");
     setGpsStatus("idle");
-    setSpeedState("ok");
     setSpeedKmh(0);
     setAutoPausada(false);
-  }, [logEvent, source, resetParque]);
+  }, [logEvent, source, resetVehiculo]);
 
   const confirmVehicle = useCallback((wasBike: boolean) => {
     const s = pendingRef.current;
@@ -905,13 +651,17 @@ export function useRideEngine() {
   return {
     status, source, gpsStatus, accuracyM,
     speedKmh, maxKmh, avgKmh, distanceKm, elapsedSec, gainM, slopePct,
-    insidePark, speedState, overLimitSec, maxInParkKmh,
     autoPausada,
     events, track, position, course,
     pendingConfirm, confirmVehicle,
     resumenCerrado, descartarResumenCerrado,
-    fallAlert, dismissFall, requestFallHelp,
     recuperacion, retomarRide, descartarRecuperacion,
     start, pause, resume, stop,
+    // FASE 1: extensión para consumidores especializados y sensor CSC
+    logEvent, registrarConsumidor, setVelocidadSensor,
   };
 }
+
+/** API completa del hook (para consumidores que lo reciben completo,
+ *  p. ej. useReglasParque). */
+export type RideEngineApi = ReturnType<typeof useRideEngine>;
