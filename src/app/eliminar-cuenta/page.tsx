@@ -64,8 +64,8 @@ export default function EliminarCuentaPage() {
 
       <p className="mt-6 text-[13px] leading-relaxed text-justify text-muted-foreground">
         ¿Problemas o prefieres que lo hagamos nosotros? Escríbenos desde el correo de tu cuenta a{" "}
-        <a href="mailto:contacto.cumbre30@gmail.com" className="font-medium text-emerald-600 hover:underline dark:text-emerald-400">
-          contacto.cumbre30@gmail.com
+        <a href="mailto:contacto.cumbregeo@gmail.com" className="font-medium text-emerald-600 hover:underline dark:text-emerald-400">
+          contacto.cumbregeo@gmail.com
         </a>{" "}
         y la damos de baja.
       </p>

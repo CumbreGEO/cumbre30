@@ -284,7 +284,7 @@ $("#btnQrBig").addEventListener("click", () => {
 });
 $("#btnMedEdit").addEventListener("click", () => toast("Editar ficha médica (existente en la app)"));
 $("#ayudaWsp").addEventListener("click", (e) => { e.preventDefault(); toast("Abriría WhatsApp: +56 9 4296 1619"); });
-$("#ayudaMail").addEventListener("click", (e) => { e.preventDefault(); toast("Abriría correo: contacto.cumbre30@gmail.com"); });
+$("#ayudaMail").addEventListener("click", (e) => { e.preventDefault(); toast("Abriría correo: contacto.cumbregeo@gmail.com"); });
 
 /* ---------------- motor de ride (simulado) ---------------- */
 const R = {

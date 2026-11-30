@@ -10,7 +10,7 @@
 //
 // Variables de entorno (ver download/autogestion-codigos.md):
 //   MP_ACCESS_TOKEN     token de producción de Mercado Pago
-//   GMAIL_USER          contacto.cumbre30@gmail.com
+//   GMAIL_USER          contacto.cumbregeo@gmail.com
 //   GMAIL_APP_PASSWORD  contraseña de aplicación de Google (16 chars)
 //   MP_PRO_AMOUNT       monto del plan Pro en CLP (default 6500)
 // ============================================================

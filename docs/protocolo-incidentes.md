@@ -2,7 +2,7 @@
 
 **Documento interno** (corrección C-07 de la auditoría, 2026-11-18). La app no es operador de importancia vital de la Ley 21.663, pero adopta voluntariamente este protocolo alineado con las obligaciones de notificación de brechas de la Ley 21.719 y con las políticas de Google Play.
 
-**Responsable de activarlo:** titular del proyecto. **Contacto:** contacto.cumbre30@gmail.com + WhatsApp +56 9 4296 1619.
+**Responsable de activarlo:** titular del proyecto. **Contacto:** contacto.cumbregeo@gmail.com + WhatsApp +56 9 4296 1619.
 
 ## 1. Detección y registro
 

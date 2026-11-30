@@ -54,8 +54,8 @@ export default function PrivacidadPage() {
         <p>
           Cumbre30 es una aplicación independiente de apoyo al ciclista. Para
           cualquier consulta sobre tus datos escribe a{" "}
-          <a href="mailto:contacto.cumbre30@gmail.com" className="font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400">
-            contacto.cumbre30@gmail.com
+          <a href="mailto:contacto.cumbregeo@gmail.com" className="font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400">
+            contacto.cumbregeo@gmail.com
           </a>
           , nuestro único canal oficial de contacto.
         </p>
@@ -229,8 +229,8 @@ export default function PrivacidadPage() {
         <p>
           Las solicitudes de acceso, rectificación, cancelación, oposición y portabilidad de tus datos -incluida la
           revocación de cualquier consentimiento- pueden enviarse a{" "}
-          <a href="mailto:contacto.cumbre30@gmail.com" className="font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400">
-            contacto.cumbre30@gmail.com
+          <a href="mailto:contacto.cumbregeo@gmail.com" className="font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400">
+            contacto.cumbregeo@gmail.com
           </a>
           , nuestro canal oficial como responsables del tratamiento. Si crees que no respondimos como corresponde, puedes reclamar ante la
           Agencia de Protección de Datos Personales que establece la Ley 21.719.
@@ -256,7 +256,7 @@ export default function PrivacidadPage() {
       </Section>
 
       <p className="mt-10 text-xs text-muted-foreground">
-        ¿Dudas? <a href="mailto:contacto.cumbre30@gmail.com" className="text-emerald-600 hover:underline dark:text-emerald-400">contacto.cumbre30@gmail.com</a>
+        ¿Dudas? <a href="mailto:contacto.cumbregeo@gmail.com" className="text-emerald-600 hover:underline dark:text-emerald-400">contacto.cumbregeo@gmail.com</a>
       </p>
     </main>
   );

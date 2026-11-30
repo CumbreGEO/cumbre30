@@ -227,7 +227,7 @@ export default function VerificarClient() {
         >
           cumbregeo.cl
         </Link>{" "}
-        · contacto.cumbre30@gmail.com
+        · contacto.cumbregeo@gmail.com
       </p>
     </main>
   );

@@ -272,7 +272,7 @@ export function makeCards() {
         <span>La ubicación no se comparte ni se vende: se usa <b>exclusivamente</b> para el registro del paseo y sus alertas</span></div>
     </div>
   </div>
-  <div class="foot"><span>Cumbre GEO · contacto.cumbre30@gmail.com</span><span>cumbregeo.cl</span></div></body></html>`);
+  <div class="foot"><span>Cumbre GEO · contacto.cumbregeo@gmail.com</span><span>cumbregeo.cl</span></div></body></html>`);
   return { title: titleDoc, end: endDoc };
 }
 

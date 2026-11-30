@@ -54,7 +54,7 @@ export const DONATE_OPTIONS: { label: string; url: string }[] = [
  *  soporte se eliminó de la app y de la web (2026-11-21). El
  *  WhatsApp que queda en iceContacts es el de los contactos de
  *  emergencia DEL PROPIO usuario (ICE), no de Cumbre30. */
-export const CONTACT_EMAIL = "contacto.cumbre30@gmail.com";
+export const CONTACT_EMAIL = "contacto.cumbregeo@gmail.com";
 
 /** Beneficios Pro que se muestran en la tarjeta (validados en código). */
 export const PRO_BENEFITS = [

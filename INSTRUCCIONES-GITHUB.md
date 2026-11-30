@@ -80,7 +80,7 @@ GitHub da gratis hasta 2 GB por release para binarios - es el lugar correcto par
     correo → lo ingresas en Perfil → "Ya pagué". Se valida offline en el teléfono.
 - 🏔️ **Formulario "¿Gestionas un parque o ciclovía?"**: los interesados en un prototipo
   para otro parque envían sus datos por WhatsApp (+56 9 4296 1619) o correo
-  (contacto.cumbre30@gmail.com) con el mensaje ya redactado.
+  (contacto.cumbregeo@gmail.com) con el mensaje ya redactado.
 - ℹ️ El pago se hace con Mercado Pago (fuera de la app, en el navegador); la app
   sigue 100% offline y sin servidores propios.
 

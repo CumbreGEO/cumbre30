@@ -11,7 +11,7 @@ import urllib.request
 
 TOKEN = open("/tmp/vtk").read().strip()
 KEYS = json.load(open("/tmp/vapid.json"))
-SUBJECT = "mailto:contacto.cumbre30@gmail.com"
+SUBJECT = "mailto:contacto.cumbregeo@gmail.com"
 
 VARS = [
     ("VAPID_PUBLIC_KEY", KEYS["publicKey"]),

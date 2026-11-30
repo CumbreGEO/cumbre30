@@ -686,7 +686,7 @@ const D: Record<string, E> = {
   "cfg.diagSub": ["GPU/WebGL que reporta este dispositivo", "GPU/WebGL reported by this device", "GPU/WebGL informado por este dispositivo"],
   "cfg.diagVer": ["Ver", "Show", "Ver"],
   "cfg.diagOcultar": ["Ocultar", "Hide", "Ocultar"],
-  "cfg.contactoSub": ["contacto.cumbre30@gmail.com", "contacto.cumbre30@gmail.com", "contacto.cumbre30@gmail.com"],
+  "cfg.contactoSub": ["contacto.cumbregeo@gmail.com", "contacto.cumbregeo@gmail.com", "contacto.cumbregeo@gmail.com"],
   "cfg.cgeo": ["Cumbre GEO", "Cumbre GEO", "Cumbre GEO"],
   "cfg.cgeoSub": ["Tecnología para descubrir. App independiente de apoyo al ciclista; no es oficial del Parque Metropolitano de Santiago.", "Technology to discover. Independent cyclist support app; not official from Santiago Metropolitan Park.", "Tecnologia para descobrir. App independente de apoio ao ciclista; não é oficial do Parque Metropolitano de Santiago."],
   "cfg.esp": ["Español", "Español", "Espanhol"],

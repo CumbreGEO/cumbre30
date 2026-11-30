@@ -2,7 +2,7 @@
 
 **Documento interno** exigible por la Ley 21.719 desde su entrada en vigencia (premisa del encargo: 2026-12-01; el Congreso aprobó el 2026-11-17 postergarla al 2027-10-15, pendiente de publicación oficial). Durante la transición rige la Ley 19.628.
 
-**Responsable:** persona natural titular del proyecto (marca Cumbre GEO). RUT y datos de contacto: ver Política de Privacidad publicada (cumbregeo.cl/privacidad). Contacto de privacidad: contacto.cumbre30@gmail.com.
+**Responsable:** persona natural titular del proyecto (marca Cumbre GEO). RUT y datos de contacto: ver Política de Privacidad publicada (cumbregeo.cl/privacidad). Contacto de privacidad: contacto.cumbregeo@gmail.com.
 
 **Última revisión:** 2026-11-18 (auditoría pre-lanzamiento, corrección A-02). Próxima revisión: al habilitar funciones comunitarias nuevas, al monetizar, o ante cambios en proveedores.
 
@@ -44,4 +44,4 @@ Pendiente documentado (corrección D-05): registrar fecha y versión de cada DPA
 
 ## Derechos y procedimientos
 
-Acceso, rectificación, supresión, oposición y portabilidad: export JSON en Perfil, Mis datos (A-02) y export GPX de rides; eliminación total desde la app o cumbregeo.cl/eliminar-cuenta. Canal: contacto.cumbre30@gmail.com. Plazo de respuesta interno: 10 días hábiles.
+Acceso, rectificación, supresión, oposición y portabilidad: export JSON en Perfil, Mis datos (A-02) y export GPX de rides; eliminación total desde la app o cumbregeo.cl/eliminar-cuenta. Canal: contacto.cumbregeo@gmail.com. Plazo de respuesta interno: 10 días hábiles.

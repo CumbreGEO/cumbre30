@@ -52,8 +52,8 @@ export default function TerminosPage() {
         <p>
           Cumbre30 es una aplicación desarrollada por <span className="font-medium text-foreground">Cumbre GEO</span>,
           un estudio independiente de software. Para cualquier consulta escribe a{" "}
-          <a href="mailto:contacto.cumbre30@gmail.com" className="font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400">
-            contacto.cumbre30@gmail.com
+          <a href="mailto:contacto.cumbregeo@gmail.com" className="font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400">
+            contacto.cumbregeo@gmail.com
           </a>
           . Al descargar, instalar o usar Cumbre30, ya sea en el
           teléfono o en la web, aceptas estos términos.
@@ -138,7 +138,7 @@ export default function TerminosPage() {
           <li>Está prohibido publicar contenido falso, ofensivo, discriminatorio o ilegal, datos personales de terceros, spam o publicidad.</li>
           <li>Podemos ocultar, corregir o eliminar cualquier incidencia que vulnere estas reglas, y bloquear a quien las incumpla de forma reiterada.</li>
           <li>Si una incidencia te parece inapropiada o falsa, usa el botón <span className="font-medium text-foreground">“Reportar”</span> en su ficha: desaparece de tu mapa al instante y, al acumular dos denuncias, se cierra para todos.</li>
-          <li>Para apelar una moderación o denunciar un uso abusivo de la función, escribe a <a href="mailto:contacto.cumbre30@gmail.com" className="font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400">contacto.cumbre30@gmail.com</a>.</li>
+          <li>Para apelar una moderación o denunciar un uso abusivo de la función, escribe a <a href="mailto:contacto.cumbregeo@gmail.com" className="font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400">contacto.cumbregeo@gmail.com</a>.</li>
         </ul>
       </Section>
 
@@ -204,7 +204,7 @@ export default function TerminosPage() {
       </Section>
 
       <p className="mt-10 text-xs text-muted-foreground">
-        ¿Dudas? <a href="mailto:contacto.cumbre30@gmail.com" className="text-emerald-600 hover:underline dark:text-emerald-400">contacto.cumbre30@gmail.com</a>
+        ¿Dudas? <a href="mailto:contacto.cumbregeo@gmail.com" className="text-emerald-600 hover:underline dark:text-emerald-400">contacto.cumbregeo@gmail.com</a>
       </p>
     </main>
   );
