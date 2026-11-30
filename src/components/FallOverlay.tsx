@@ -24,6 +24,11 @@ import { fallConfirmSegs } from "@/lib/fallDetect";
 
 export type FallAlert = { at: number; help: boolean };
 
+/** Teléfono de emergencia del overlay (FASE 2: lista inyectable —
+ *  el default son las líneas nacionales; el overlay no depende del
+ *  parque para funcionar fuera de él). */
+export type TelefonoEmergencia = { tel: string; n: string; s: string };
+
 // Ventana configurable desde Configuración → Seguridad → Detección de
 // incidentes → Confirmación de estado (15/30/60 s; default 30).
 const COUNTDOWN_S = fallConfirmSegs();
@@ -33,11 +38,14 @@ export function FallOverlay({
   position,
   onDismiss,
   onHelp,
+  telefonos,
 }: {
   alert: FallAlert | null;
   position: LatLng | null;
   onDismiss: () => void;
   onHelp: () => void;
+  /** Override de la lista de emergencias (default: líneas nacionales). */
+  telefonos?: TelefonoEmergencia[];
 }) {
   const [now, setNow] = useState(Date.now());
   const [msg, setMsg] = useState<string | null>(null);
@@ -87,6 +95,14 @@ export function FallOverlay({
   if (!alert) return null;
   const help = alert.help;
   const ice = help ? getIceConfig() : null;
+  // FASE 2: lista inyectable; por defecto las líneas nacionales que
+  // la app siempre mostró (133/131/1466).
+  const telefonosLista: TelefonoEmergencia[] =
+    telefonos ?? [
+      { tel: "tel:133", n: "133", s: t("sos.carabineros") },
+      { tel: "tel:131", n: "131", s: t("sos.ambulancia") },
+      { tel: "tel:1466", n: "1466", s: t("sos.emergParquemet") },
+    ];
 
   const compartirUbicacion = async () => {
     if (!position) return;
@@ -167,11 +183,7 @@ export function FallOverlay({
                 {t("sos.emergencias")}
               </p>
               <div className="mt-1.5 grid grid-cols-3 gap-2">
-                {[
-                  { tel: "tel:133", n: "133", s: t("sos.carabineros") },
-                  { tel: "tel:131", n: "131", s: t("sos.ambulancia") },
-                  { tel: "tel:1466", n: "1466", s: t("sos.emergParquemet") },
-                ].map((x) => (
+                {telefonosLista.map((x) => (
                   <a
                     key={x.n}
                     href={x.tel}

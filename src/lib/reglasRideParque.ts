@@ -9,12 +9,15 @@
 // lo registra con useReglasParque). Lógica y umbrales idénticos a
 // los que funcionaban dentro del hook: geocerca con histéresis de
 // 18 m, accesos (< 80 m), zonas de riesgo, corredores direccionales
-// (Pío Nono / puente Tupahue), bajadas fiscalizadas 30, horario,
-// detección de caída GPS y máquina de fiscalización 30 km/h.
+// (Pío Nono / puente Tupahue), bajadas fiscalizadas 30, horario y
+// máquina de fiscalización 30 km/h. La detección de caídas ya NO
+// vive aquí: desde FASE 2 es una capacidad general del
+// ciclocomputador (seguridadRide.ts) con zonas de exclusión
+// inyectables — este consumidor registra sus accesos en ella.
 //
 // Sin React, sin UI: los avisos salen por los adaptadores inyectados
-// (bitácora + motor de alertas + callback de caída). En pruebas se
-// inyectan dobles; en la app, alerts y useReglasParque.
+// (bitácora + motor de alertas). En pruebas se inyectan dobles; en
+// la app, alerts y useReglasParque.
 // ============================================================
 
 import {
@@ -28,7 +31,6 @@ import { haversineM, pointInPolygon, distToPolygonM } from "@/lib/geo";
 import { estadoParque, minutosParaCierre, cierraHoraTexto } from "@/lib/horario";
 import { GATE_PIO_NONO, PUENTE_TUPAHUE_CUMBRE, enCorredorPioNono } from "@/lib/reglasParque";
 import { alerts } from "@/lib/alertEngine";
-import { FallDetector, fallConfigOn } from "@/lib/fallDetect";
 import { t, vozHoraCierre, vozHoras } from "@/lib/i18n";
 import type { FixBruto } from "@/motor/tipos";
 
@@ -65,8 +67,6 @@ export type AlertasRide = {
 export type DepsReglasParque = {
   /** Entrada en la bitácora compartida del ride. */
   log(kind: BitacoraKind, text: string): void;
-  /** Caída confirmada (el consumidor decide UI/vibración/SOS). */
-  alCaida(): void;
   /** Por defecto el motor de alertas de la app. */
   alertas?: AlertasRide;
 };
@@ -83,7 +83,6 @@ const ZONA_KEY: Record<string, string> = {
 export class ReglasRideParque {
   private readonly alertas: AlertasRide;
   private readonly log: DepsReglasParque["log"];
-  private readonly alCaida: DepsReglasParque["alCaida"];
 
   // --- contadores del parque (viajan en el checkpoint del motor) ---
   private lastFix: FixBruto | null = null; // fix aceptado previo (deltas)
@@ -108,12 +107,9 @@ export class ReglasRideParque {
   private b30LastTrigger: Record<string, number> = {};
   private horarioLastCheck = 0;
   private horarioVoiceLast: Record<string, number> = {};
-  // Detección de caída (GPS).
-  private fall = new FallDetector();
 
   constructor(deps: DepsReglasParque) {
     this.log = deps.log;
-    this.alCaida = deps.alCaida;
     this.alertas = deps.alertas ?? alerts;
   }
 
@@ -137,8 +133,7 @@ export class ReglasRideParque {
 
   // ---------- ciclo de vida (invocado por useReglasParque) ----------
 
-  /** Reset general (Iniciar y Finalizar). El cooldown de caída
-   *  sobrevive a los resets (FallDetector.reset no lo limpia). */
+  /** Reset general (Iniciar y Finalizar). */
   reiniciar(): void {
     this.lastFix = null;
     this.parkDistanceM = 0;
@@ -160,7 +155,6 @@ export class ReglasRideParque {
     this.b30LastTrigger = {};
     this.horarioLastCheck = 0;
     this.horarioVoiceLast = {};
-    this.fall.reset();
   }
 
   /** Corredores de las bajadas 30: carga perezosa (Iniciar/Retomar). */
@@ -182,16 +176,14 @@ export class ReglasRideParque {
     }
   }
 
-  /** Pausa manual: la fiscalización se apaga y la caída no se evalúa
-   *  (pausa esperada: no confundir con caída). */
+  /** Pausa manual: la fiscalización se apaga (pausa esperada). */
   alPausar(): void {
     this.state = "ok";
-    this.fall.reset();
   }
 
-  /** Reanudación: re-arma el detector de caída desde cero. */
+  /** Reanudación de la fiscalización. */
   alReanudar(): void {
-    this.fall.reset();
+    // sin estado propio que restaurar: la FSM vuelve a "ok" sola
   }
 
   /** Restaura los contadores guardados en el checkpoint del motor
@@ -402,13 +394,6 @@ export class ReglasRideParque {
           this.alertas.speak("horario-proximo", t("voz.cierreProximo", vozHoraCierre(), min5), 60);
         }
       }
-    }
-
-    // Detección de caída (GPS puro): corre en corriendo Y autoPausada
-    // (la inmovilidad post-golpe también pausa el motor), no en pausa manual.
-    if (fallConfigOn()) {
-      const trig = this.fall.update({ lat: fix.lat, lon: fix.lon, speedKmh: velKmh, t: fix.t });
-      if (trig) this.alCaida();
     }
 
     // Máquina de estados de velocidad (fiscalización 30 km/h)

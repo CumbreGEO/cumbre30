@@ -16,7 +16,10 @@
 //      checkpoint con LAS MISMAS CLAVES de siempre y se restauran
 //      (ride interrumpido retomado).
 //   5. Pausa: con pausa manual nada se acumula ni avisa.
-//   6. Caída GPS: el detector sigue confirmando golpe + inmovilidad.
+//   6. Caída GPS (FASE 2): la detección ya NO vive en el consumidor
+//      parque — es general (seguridadRide) y confirma golpe +
+//      inmovilidad FUERA del parque; el parque solo aporta sus
+//      accesos como zonas de exclusión.
 // Ejecutar:  npx tsx tests/reglas-parque-ride.test.ts
 // ============================================================
 
@@ -30,6 +33,7 @@ import {
   type BitacoraKind,
   type CtxFixParque,
 } from "../src/lib/reglasRideParque";
+import { crearSeguridadRide, liberarSeguridadRide } from "../src/lib/seguridadRide";
 import { pointInPolygon, distToPolygonM, haversineM } from "../src/lib/geo";
 import { GATES, RISK_ZONES, PARK_POLYGON } from "../src/lib/park";
 import type { FixBruto } from "../src/motor/tipos";
@@ -57,17 +61,12 @@ const alertas: AlertasRide = {
   updateHaptics: (kmh, limite) => alertasEv.push({ tipo: "haptics", kmh, limite }),
 };
 const logs: Array<{ kind: BitacoraKind; text: string }> = [];
-let caidas = 0;
 
 function nuevaReglas(): ReglasRideParque {
   alertasEv.length = 0;
   logs.length = 0;
-  caidas = 0;
   return new ReglasRideParque({
     log: (kind, text) => logs.push({ kind, text }),
-    alCaida: () => {
-      caidas++;
-    },
     alertas,
   });
 }
@@ -131,6 +130,28 @@ console.log("\n[1] Arquitectura del desacople");
   ok(reglas.includes("PARK_POLYGON") && reglas.includes("LIMIT_KMH"), "las reglas del parque viven en reglasRideParque.ts");
   const motor = leer("src/motor/nucleo.ts");
   ok(!motor.includes("@/lib/park"), "el núcleo del motor sigue sin conocer el parque");
+}
+
+// ---------- 1b. arquitectura FASE 2: caída general, zonas inyectadas ----------
+
+console.log("\n[1b] Arquitectura FASE 2 — seguridad general (caídas fuera del parque)");
+{
+  const reglas = leer("src/lib/reglasRideParque.ts");
+  ok(!reglas.includes("fallDetect") && !reglas.includes("FallDetector"), "reglasRideParque ya NO contiene detección de caída");
+  const fall = leer("src/lib/fallDetect.ts");
+  ok(!fall.includes('from "./park"') && !fall.includes("@/lib/park"), "fallDetect ya no importa el parque (zonas de exclusión inyectables)");
+  ok(fall.includes("setZonasExclusion"), "fallDetect expone setZonasExclusion");
+  const seg = leer("src/lib/seguridadRide.ts");
+  ok(!seg.includes("@/lib/park") && !seg.includes('from "./park"'), "seguridadRide no conoce el parque");
+  const hookParque = leer("src/hooks/useReglasParque.ts");
+  ok(hookParque.includes("registrarZonasExclusionSeguridad"), "useReglasParque registra sus accesos como zonas de exclusión");
+  const hookSeg = leer("src/hooks/useSeguridadRide.ts");
+  ok(hookSeg.includes("registrarConsumidor"), "useSeguridadRide se registra como consumidor del motor");
+  const page = leer("src/app/page.tsx");
+  ok(page.includes("useSeguridadRide(ride)"), "page.tsx registra la seguridad GENERAL (siempre activa)");
+  const nav = leer("src/hooks/useNavEngine.ts");
+  ok(!nav.includes("DEFAULT_ORIGIN"), "useNavEngine ya no tiene origen provisional del parque");
+  ok(!nav.includes("GATES"), "useNavEngine ya no importa GATES del parque");
 }
 
 // ---------- 2. Escenario A: recorrido FUERA de Parquemet ----------
@@ -256,30 +277,40 @@ console.log("\n[5] Pausa manual");
   ok(r.estadoVel === "over", "reanudado: la fiscalización vuelve a operar");
 }
 
-// ---------- 6. caída GPS: golpe + inmovilidad ----------
+// ---------- 6. caída GPS: GENERAL desde FASE 2 ----------
 
-console.log("\n[6] Detección de caída (GPS puro, consumidor registrado)");
+console.log("\n[6] Detección de caída general (seguridadRide, fuera del parque)");
 {
-  const r = nuevaReglas();
+  let caidaOk = false;
+  // El consumidor parque ya no detecta: ni importa fallDetect (ver [1b]).
+  // La seguridad GENERAL confirma golpe + inmovilidad en la calle.
+  const seg = crearSeguridadRide({ alCaida: () => { caidaOk = true; } });
   let previo: FixBruto | null = null;
-  // rodando a 20 km/h (ventana de golpe)
+  // rodando a 20 km/h (ventana de golpe) en Plaza de Armas
   for (let i = 0; i < 8; i++) {
-    const f = fix(DENTRO.lat + i * 0.0002, DENTRO.lon, 20);
-    r.alFix(ctx(f, 20, { previo }));
+    const f = fix(FUERA.lat + i * 0.0002, FUERA.lon, 20);
+    seg.alFix({ fix: f, previo, velKmh: 20, dtSec: 1, pendientePct: 0, pausada: false, corriendo: true });
     previo = f;
   }
   // golpe: cae a 2 km/h
-  const fGolpe = fix(DENTRO.lat + 8 * 0.0002, DENTRO.lon, 2);
-  r.alFix(ctx(fGolpe, 2, { previo }));
+  const fGolpe = fix(FUERA.lat + 8 * 0.0002, FUERA.lon, 2);
+  seg.alFix({ fix: fGolpe, previo, velKmh: 2, dtSec: 1, pendientePct: 0, pausada: false, corriendo: true });
+  previo = fGolpe;
   // inmovilidad ~18 s a 1 km/h en el mismo punto
   let confirmada = false;
   for (let i = 0; i < 22 && !confirmada; i++) {
-    const f = fix(DENTRO.lat + 8 * 0.0002, DENTRO.lon, 1);
-    r.alFix(ctx(f, 1, { previo }));
+    const f = fix(FUERA.lat + 8 * 0.0002, FUERA.lon, 1);
+    seg.alFix({ fix: f, previo, velKmh: 1, dtSec: 1, pendientePct: 0, pausada: false, corriendo: true });
     previo = f;
-    confirmada = caidas > 0;
+    confirmada = caidaOk;
   }
-  ok(confirmada, "caída confirmada: golpe (20→2 km/h) + inmovilidad 18 s");
+  ok(confirmada, "caída confirmada FUERA del parque: golpe (20→2 km/h) + inmovilidad 18 s");
+  // el checkpoint del consumidor de seguridad viaja con su clave propia
+  const ex = seg.extrasCheckpoint();
+  ok(typeof ex.caidaUltTs === "number" && ex.caidaUltTs > 0, "extrasCheckpoint expone caidaUltTs (cooldown sobrevive al retomar)");
+  // pausa manual: reinicia el análisis sin trigger
+  seg.alPausar();
+  liberarSeguridadRide(seg);
 }
 
 // ---------- resultado ----------

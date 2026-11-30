@@ -33,6 +33,7 @@ import { FallOverlay } from "@/components/FallOverlay";
 import ExperienciaPostRide from "@/components/ExperienciaPostRide";
 import { useRideEngine, type Source } from "@/hooks/useRideEngine";
 import { useReglasParque } from "@/hooks/useReglasParque";
+import { useSeguridadRide } from "@/hooks/useSeguridadRide";
 import { useMe } from "@/hooks/useMe";
 import PanelSesionRequerida from "@/components/PanelSesionRequerida";
 import { useNavEngine } from "@/hooks/useNavEngine";
@@ -163,9 +164,12 @@ export default function Home() {
   const ride = useRideEngine();
   // FASE 1 (ciclocomputador integral): las reglas Parquemet son UN
   // consumidor del motor, registrado aquí. Sin él el ride funciona
-  // completo en cualquier lugar (geocerca, fiscalización 30, horario,
-  // caída y avisos del parque viven en useReglasParque).
+  // completo en cualquier lugar (geocerca, fiscalización 30, horario
+  // y avisos del parque viven en useReglasParque).
+  // FASE 2: la seguridad (detección de caída) es OTRO consumidor,
+  // GENERAL: se registra siempre y funciona con o sin el parque.
   const parque = useReglasParque(ride);
+  const seguridad = useSeguridadRide(ride);
   const { me, ready } = useMe();
   const { pro } = useProLicense();
   const [screen, setScreen] = useState<Screen>("ride");
@@ -553,14 +557,16 @@ export default function Home() {
       )}
 
       {/* Detección de caída (2026-11-14): overlay "¿Estás bien?" a nivel
-          de app, activo aunque el ciclista esté en otra pestaña. La
-          detección vive en el consumidor Parquemet (FASE 1): solo
-          evalúa dentro de la geocerca, igual que siempre. */}
+          de app, activo aunque el ciclista esté en otra pestaña. FASE 2:
+          la detección es GENERAL (useSeguridadRide) y corre en cualquier
+          ubicación; el parque solo aporta sus accesos como zonas de
+          exclusión. Los teléfonos de emergencia son inyectables: fuera
+          del parque se listan las líneas nacionales de siempre. */}
       <FallOverlay
-        alert={parque.fallAlert}
+        alert={seguridad.fallAlert}
         position={ride.position}
-        onDismiss={parque.dismissFall}
-        onHelp={parque.requestFallHelp}
+        onDismiss={seguridad.dismissFall}
+        onHelp={seguridad.requestFallHelp}
       />
     </div>
   );

@@ -1439,6 +1439,9 @@ const D: Record<string, E> = {
   "nav.partidaProvisional": ["Partida provisional desde el Acceso Pío Nono - activa tu GPS para rutear desde tu ubicación.", "Provisional start from the Pío Nono gate - turn on your GPS to route from your location.", "Partida provisória pelo Acesso Pío Nono - ative seu GPS para traçar a partir da sua localização."],
   "nav.errTrazar": ["No pudimos trazar la ruta ahora. Revisa tu conexión e inténtalo de nuevo.", "Could not draw the route right now. Check your connection and try again.", "Não foi possível traçar a rota agora. Verifique sua conexão e tente de novo."],
   "nav.buscandoUbicacion": ["Buscando tu ubicación para rutear desde ahí…", "Finding your location to route from there…", "Buscando sua localização para traçar a partir dela…"],
+  "nav.sinGpsOrigen": ["No pudimos obtener tu ubicación GPS. Actívala, sal a un lugar despejado y vuelve a pulsar «Ruta».", "We could not get your GPS location. Turn it on, step into the open and tap «Route» again.", "Não conseguimos obter sua localização GPS. Ative-a, saia para um local aberto e toque em «Rota» novamente."],
+  "sens.reconectando": ["Reconectando…", "Reconnecting…", "Reconectando…"],
+  "sens.rpm": ["rpm", "rpm", "rpm"],
 
   // ---------- instrucciones de ruta (routing / routingService) ----------
   "ruta.partePor": ["Parte por {0}", "Start on {0}", "Comece por {0}"],

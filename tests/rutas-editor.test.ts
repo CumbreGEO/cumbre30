@@ -97,7 +97,7 @@ assert.equal(b1.gainM, null); // 0 ficticio → null explícito
 assert.equal(b1.eleFuente, null);
 assert.equal(b1.status, "borrador");
 assert.equal(b1.kind, "ruta");
-assert.ok(b1.dificultadFisica >= 2); // sugerencia por distancia
+assert.ok(b1.dificultadFisica! >= 2); // sugerencia por distancia (opcional por tipo)
 ok("nuevoBorrador: nombre recortado, gainM 0 → null, status borrador, sugerencia auto");
 
 const guardado = borradores.guardarBorrador(b1);

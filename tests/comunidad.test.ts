@@ -100,7 +100,7 @@ async function main(): Promise<void> {
   assert.equal(d1.votos, 1);
   const r2 = await RATING(req("POST", `/api/routes/${rutaId}/rating`, tokens.regular, { valor: 5 }), ctx(rutaId));
   const d2 = (await json(r2)) as { promedio: number; votos: number };
-  assert.equal(d2.valor, 5);
+  assert.equal(d2.promedio, 5); // la API devuelve {promedio, votos}
   assert.equal(d2.votos, 1, "upsert: actualizable, no duplica");
   assert.equal(d2.promedio, 5);
   const rBad = await RATING(req("POST", `/api/routes/${rutaId}/rating`, tokens.regular, { valor: 9 }), ctx(rutaId));

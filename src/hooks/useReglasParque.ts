@@ -4,13 +4,13 @@
 // useReglasParque - CONSUMIDOR Parquemet del ciclocomputador.
 // ------------------------------------------------------------
 // FASE 1 (2026-11-30): todas las reglas del parque San Cristóbal
-// viven aquí (antes concentradas dentro de useRideEngine):
-// geocerca con histéresis, accesos, zonas de riesgo, corredores
-// direccionales, bajadas fiscalizadas, horario, detección de caída
-// y fiscalización 30 km/h. La lógica es ReglasRideParque
-// (src/lib/reglasRideParque.ts); este hook la registra como
-// consumidora del motor, publica su estado a la UI de React y
-// lleva la alerta de caída (overlay «¿Estás bien?»).
+// viven aquí (antes concentradas dentro de useRideEngine).
+// FASE 2 (2026-11-30): la detección de caída deja de ser una regla
+// del parque — es una capacidad general (useSeguridadRide +
+// seguridadRide.ts) que funciona en cualquier lugar. Este hook se
+// limita a registrar los accesos del parque como ZONAS DE EXCLUSIÓN
+// de la seguridad general (parar en una portería es normal), sin
+// que el módulo general sepa nada de Parquemet.
 //
 // El ciclocomputador (useRideEngine + src/motor) NO sabe nada de
 // este módulo: sin registrarlo, el ride funciona completo en
@@ -19,8 +19,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ReglasRideParque, type EstadoVelocidad } from "@/lib/reglasRideParque";
-import { RideNative, isNativeApp } from "@/lib/rideNative";
-import { t } from "@/lib/i18n";
+import { registrarZonasExclusionSeguridad } from "@/lib/seguridadRide";
+import { GATES } from "@/lib/park";
 import type { ConsumidorRide, RideEngineApi } from "@/hooks/useRideEngine";
 
 export function useReglasParque(ride: RideEngineApi) {
@@ -30,27 +30,12 @@ export function useReglasParque(ride: RideEngineApi) {
   const [speedState, setSpeedState] = useState<EstadoVelocidad>("ok");
   const [overLimitSec, setOverLimitSec] = useState(0);
   const [maxInParkKmh, setMaxInParkKmh] = useState<number | null>(null);
-  // Detección de caída: alerta viva para el overlay "¿Estás bien?"
-  // (se renderiza a nivel de app en page.tsx).
-  const [fallAlert, setFallAlert] = useState<{ at: number; help: boolean } | null>(null);
 
   const reglasRef = useRef<ReglasRideParque | null>(null);
   const getReglas = useCallback((): ReglasRideParque => {
     if (!reglasRef.current) {
       reglasRef.current = new ReglasRideParque({
         log: (kind, text) => ride.logEvent(kind, text),
-        alCaida: () => {
-          setFallAlert({ at: Date.now(), help: false });
-          ride.logEvent("danger", t("log.caidaDetectada"));
-          // misma vibración de alerta de caída de siempre
-          if (isNativeApp()) {
-            void RideNative.vibrate({ pattern: [0, 400, 200, 400, 200, 400], repeat: 0 }).catch(() =>
-              navigator.vibrate?.([400, 200, 400])
-            );
-          } else {
-            navigator.vibrate?.([400, 200, 400, 200, 400]);
-          }
-        },
       });
     }
     return reglasRef.current;
@@ -65,19 +50,16 @@ export function useReglasParque(ride: RideEngineApi) {
     setMaxInParkKmh(r.maxEnParque);
   }, [getReglas]);
 
-  const dismissFall = useCallback(() => {
-    setFallAlert(null);
-    ride.logEvent("info", t("log.caidaBien"));
-  }, [ride.logEvent]);
-
-  const requestFallHelp = useCallback(() => {
-    setFallAlert((prev) => (prev ? { ...prev, help: true } : prev));
-    ride.logEvent("danger", t("log.caidaAyuda"));
-  }, [ride.logEvent]);
-
   // Registro como consumidor del ciclocomputador (una vez por montaje;
   // registrarConsumidor es estable). El desmontaje libera la suscripción.
   useEffect(() => {
+    // FASE 2: los accesos del parque son zonas de exclusión de la
+    // seguridad GENERAL (fallDetect/seguridadRide): no evaluar caídas
+    // a < 60 m de una portería, como siempre, pero ahora vía
+    // inyección — el módulo general no importa park.ts.
+    registrarZonasExclusionSeguridad(
+      GATES.map((g) => ({ lat: g.position.lat, lon: g.position.lon, radioM: 60 }))
+    );
     const consumidor: ConsumidorRide = {
       alFix: (ctx) => {
         getReglas().alFix(ctx);
@@ -103,7 +85,6 @@ export function useReglasParque(ride: RideEngineApi) {
       },
       alReiniciar: () => {
         getReglas().reiniciar();
-        setFallAlert(null);
         sincronizar();
       },
       extraCheckpoint: () => getReglas().extrasCheckpoint(),
@@ -121,10 +102,6 @@ export function useReglasParque(ride: RideEngineApi) {
     overLimitSec,
     /** Velocidad máxima dentro del parque (null si nunca entró). */
     maxInParkKmh,
-    /** Alerta de caída confirmada (overlay a nivel de app). */
-    fallAlert,
-    dismissFall,
-    requestFallHelp,
   };
 }
 

@@ -17,11 +17,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { haversineM, routeProgress, type NavRoute, type LatLng } from "@/lib/routing";
 import { computeRoute, computePresetRoute } from "@/lib/routingService";
 import { evaluarRuta } from "@/lib/reglasAcceso";
-import { GATES, type Gate } from "@/lib/park";
+import type { Gate } from "@/lib/park";
 import { t } from "@/lib/i18n";
 
-/** Origen provisional mientras no hay GPS (acceso Pío Nono). */
-export const DEFAULT_ORIGIN: LatLng = GATES[0].position;
+// FASE 2 (modo libre): ya NO hay origen provisional del parque (antes
+// era el acceso Pío Nono). El origen es SIEMPRE la ubicación real del
+// ciclista: si el GPS no da un fix, se avisa y se pide reintentar —
+// nunca se traza desde una coordenada fija.
 
 export type NavDest = { name: string; position: LatLng; /** v1.12.8: destino = acceso ciclista (minimapa «Ir a»): ruta DIRECTA por la calle, sin desvío por el acceso más cercano. */ esAcceso?: boolean };
 
@@ -208,11 +210,14 @@ export function useNavEngine(position: LatLng | null, running: boolean): NavEngi
           setNote(t("nav.buscandoUbicacion"));
           // 2 intentos: el GPS frío (recién abierto / bajo techo) suele
           // necesitar más de un disparo para dar un fix utilizable.
-          // Solo si ambos fallan se usa el origen provisional del acceso.
+          // FASE 2 (modo libre): si ambos fallan NO se traza desde una
+          // coordenada fija del parque — se avisa y el destino queda
+          // listo para reintentar con GPS.
           let fix = await oneShotFix();
           if (!fix) fix = await oneShotFix(8000);
           if (!fix) {
-            await compute(DEFAULT_ORIGIN, d, "fallback");
+            setLoading(false);
+            setNote(t("nav.sinGpsOrigen"));
             return;
           }
           posRef.current = fix;

@@ -174,7 +174,7 @@ async function main(): Promise<void> {
   assert.equal(p1?.rideId, "ride-f-1", "rideId anclado");
   ok("payload con fecha del ride, condiciones dedup ≤3 y rideId");
 
-  assert.deepEqual(armarExperienciaDeRide({ id: "r", dateISO: "2026-11-21T00:00:00Z" }, {}).condiciones, [], "sin condiciones → []");
+  assert.deepEqual(armarExperienciaDeRide({ id: "r", dateISO: "2026-11-21T00:00:00Z" }, {})!.condiciones, [], "sin condiciones → []");
   const largo = armarExperienciaDeRide({ id: "r", dateISO: "2026-11-21T00:00:00Z" }, { comentario: "x".repeat(2500) });
   assert.equal(largo?.comentario?.length, 2000, "comentario capado a 2000");
   assert.equal(armarExperienciaDeRide(null, null), null, "sin ride → null");

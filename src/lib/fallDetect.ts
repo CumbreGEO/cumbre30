@@ -16,10 +16,13 @@
 //      sin respuesta pasa a modo ayuda (SOS con ubicación).
 //
 // Anti-falsos positivos:
-//   - Solo corre DENTRO de la geocerca del parque (el motor decide):
-//     en la ciudad los frenados de semáforo son el ruido dominante.
-//   - No se evalúa a menos de 60 m de un acceso (parar en la portería
-//     es normal).
+//   - FASE 2 (2026-11-30): la detección es GENERAL del ciclocomputador
+//     y corre en cualquier ubicación (el consumidor seguridadRide la
+//     alimenta siempre, con o sin Parquemet). Las zonas de exclusión
+//     son inyectables (setZonasExclusion): el consumidor Parquemet
+//     registra sus accesos, pero este módulo no sabe nada del parque.
+//   - No se evalúa dentro de una zona de exclusión (por defecto 60 m:
+//     parar en un acceso es normal).
 //   - Si el ciclista vuelve a pedalear (> 6 km/h) se cancela.
 //   - Cooldown de 3 minutos tras cada alerta.
 // Diseño conservador en consecuencias: el detector NUNCA decide por
@@ -27,9 +30,7 @@
 // los contactos ICE del usuario (iceContacts.ts, Ola 1).
 // ============================================================
 
-import { GATES } from "./park";
 import { haversineM } from "./geo";
-import type { LatLng } from "./park";
 
 // ---------- configuración persistente ----------
 
@@ -86,6 +87,10 @@ export function setFallConfirmSegs(segs: FallConfirmSegs): void {
 export type FixLike = { lat: number; lon: number; speedKmh: number; t: number };
 export type FallStatus = "idle" | "impact" | "still";
 
+/** Zona donde parar es normal y no debe evaluarse una caída
+ *  (accesos del parque, u otras que un consumidor registre). */
+export type ZonaExclusion = { lat: number; lon: number; /** Radio en m (default 60). */ radioM?: number };
+
 const WINDOW_S = 12; // ventana de velocidad para el golpe
 const PEAK_MIN_KMH = 12; // velocidad mínima previa al golpe
 const DROP_TO_KMH = 3; // velocidad tras el golpe
@@ -106,8 +111,30 @@ export class FallDetector {
   private stillN = 0;
   private totalN = 0;
   private movedM = 0;
-  private lastPos: LatLng | null = null;
+  private lastPos: { lat: number; lon: number } | null = null;
   private lastTrigger = 0;
+  private zonas: ZonaExclusion[] = [];
+
+  constructor(zonas: ZonaExclusion[] = []) {
+    this.zonas = zonas;
+  }
+
+  /** Zonas de exclusión de la sesión (accesos del parque u otras).
+   *  Reemplaza la lista anterior; vacía = no excluir nada. */
+  setZonasExclusion(zonas: ZonaExclusion[]): void {
+    this.zonas = zonas;
+  }
+
+  /** Marca de tiempo del último trigger (para el checkpoint del
+   *  motor: el cooldown sobrevive a rides interrumpidos). */
+  ultimoTrigger(): number | null {
+    return this.lastTrigger > 0 ? this.lastTrigger : null;
+  }
+
+  /** Restaura el cooldown desde un checkpoint (ride retomado). */
+  restaurarCooldown(ts: number): void {
+    if (ts > this.lastTrigger) this.lastTrigger = ts;
+  }
 
   /** Limpia el estado (start / pausa / reanudar / fin). */
   reset(): void {
@@ -125,9 +152,9 @@ export class FallDetector {
     return "idle";
   }
 
-  private cercaDeAcceso(fix: FixLike): boolean {
-    for (const g of GATES) {
-      if (haversineM(fix, g.position) < GATE_DIST_M) return true;
+  private cercaDeZonaExcluida(fix: FixLike): boolean {
+    for (const z of this.zonas) {
+      if (haversineM(fix, { lat: z.lat, lon: z.lon }) < (z.radioM ?? GATE_DIST_M)) return true;
     }
     return false;
   }
@@ -148,7 +175,7 @@ export class FallDetector {
     this.win.push({ t, v });
 
     if (enCooldown) return false;
-    if (this.cercaDeAcceso(fix)) {
+    if (this.cercaDeZonaExcluida(fix)) {
       this.impactAt = null;
       return false;
     }

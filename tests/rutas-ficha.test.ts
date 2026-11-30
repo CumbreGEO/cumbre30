@@ -110,19 +110,19 @@ ok("sin gain real → eleM no se guarda (jamás ceros, §5.1)");
 
 const guardado = bor.guardarBorrador(b1);
 bor.actualizarBorrador(guardado.id, { ultimaRevisionAt: hace3Meses });
-let despues = bor.listarBorradores()[0];
+let despues = bor.listarBorradores()[0]!; // garantizado por el guardar anterior
 assert.equal(despues.ultimaRevisionAt, hace3Meses);
 ok("«revisé esta ruta hoy»: ultimaRevisionAt persiste (vigencia → vigente)");
 
 bor.actualizarBorrador(guardado.id, { coords: [coord(-33.43, -70.64), coord(-33.44, -70.635)], distKm: 12, gainM: 500 });
-despues = bor.listarBorradores()[0];
+despues = bor.listarBorradores()[0]!; // garantizado por el guardar anterior
 assert.equal(despues.eleM, undefined);
 ok("geometría editada desalinea eleM → se descarta (perfil honesto)");
 
 const g2 = nuevoBorrador({ nombre: "Recuperada", coords, distKm: 9.7, gainM: 420, eleFuente: "gpx", eleM: eleOk });
 const g2guardado = bor.guardarBorrador(g2);
 bor.actualizarBorrador(g2guardado.id, { eleM: eleOk, coords });
-despues = bor.listarBorradores().find((r) => r.id === g2guardado.id);
+despues = bor.listarBorradores().find((r) => r.id === g2guardado.id)!; // el actualizarBorrador anterior lo garantiza
 assert.deepEqual(despues?.eleM, eleOk);
 ok("actualizarBorrador puede REESTABLECER eleM alineada con las coords vigentes");
 
