@@ -103,3 +103,7 @@ public/cumbre30-codigo.zip
 .tokens/
 tmp/
 rapiqo-keys/
+
+# --- Separación estricta de repos: RAPIQO vive solo en CumbreGEO/rapiqo (nada de RAPIQO en el repo del sitio) ---
+rapiqo-deploy/
+rapiqo-291/
