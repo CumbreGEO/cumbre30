@@ -117,7 +117,7 @@ function oneShotFix(timeoutMs = 6000): Promise<LatLng | null> {
   });
 }
 
-export function useNavEngine(position: LatLng | null, running: boolean): NavEngine {
+export function useNavEngine(position: LatLng | null, running: boolean, modalidadRouting?: string): NavEngine {
   const [dest, setDest] = useState<NavDest | null>(null);
   const [route, setRoute] = useState<NavRoute | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -126,6 +126,12 @@ export function useNavEngine(position: LatLng | null, running: boolean): NavEngi
 
   const posRef = useRef(position);
   const destRef = useRef(dest);
+  // FASE 4: modalidad del ride para el sesgo de routing (ref: no
+  // recrea compute en cada cambio de modalidad)
+  const modRef = useRef(modalidadRouting);
+  useEffect(() => {
+    modRef.current = modalidadRouting;
+  }, [modalidadRouting]);
   const lastCalcRef = useRef(0);
   const lastRerouteRef = useRef(0);
   const calcSeqRef = useRef(0);
@@ -159,6 +165,7 @@ export function useNavEngine(position: LatLng | null, running: boolean): NavEngi
             ingresoExtendido: extra?.ingresoExtendido,
             salidaPor: extra?.salidaPor,
             salidaNombre: extra?.salidaNombre,
+            modalidadCiclista: modRef.current,
           });
       if (seq !== calcSeqRef.current) return; // llegó uno más nuevo
       if (!res.route) {

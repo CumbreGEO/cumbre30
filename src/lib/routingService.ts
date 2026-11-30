@@ -18,6 +18,7 @@ import { estadoParque } from "@/lib/horario";
 import { GATE_PIO_NONO, PLAZA_MEXICO_POS, PUENTE_TUPAHUE_CUMBRE, conVueltaEnU, crearDirOk } from "@/lib/reglasParque";
 import { SEND_PEATONALES_BLOCK } from "@/lib/senderos";
 import { t } from "@/lib/i18n";
+import { factorPorModalidad, modalidadDe } from "@/lib/modalidades";
 
 /** Distancia máx. al grafo local para usar el motor propio. */
 const GRAPH_COVER_M = 900;
@@ -740,6 +741,11 @@ export type OptsRoute = {
    *  (interior hasta esta portería → exterior hasta el destino). */
   salidaPor?: LatLng;
   salidaNombre?: string;
+  /** FASE 4: modalidad ciclista del ride (ruta|mtb|gravel|urbano|
+   *  cicloturismo) → sesgo de costo del A* local en la CIUDAD. Las
+   *  reglas del parque (pavimento interior, accesos) no se tocan: la
+   *  modalidad no condiciona al territorio. */
+  modalidadCiclista?: string;
 };
 
 export async function computeRoute(from: LatLng, to: LatLng, opts?: OptsRoute): Promise<RouteResult> {
@@ -838,7 +844,14 @@ export async function computeRoute(from: LatLng, to: LatLng, opts?: OptsRoute): 
         // ciudad, así que los destinos fuera de la cobertura fina del
         // extracto van directo al respaldo OSRM (abajo).
         if (nearestEdgeDistM(net, to) <= DEST_ANCHOR_MAX_M) {
-          const local = rutaLocalConCorte(from, to, (d: LatLng) => findRoute(net, from, d, undefined));
+          // FASE 4: la modalidad del ride sesga el A* en ciudad (el
+          // parque sigue sus reglas propias de pavimento/accesos)
+          const factorMod = opts?.modalidadCiclista
+            ? factorPorModalidad(modalidadDe(opts.modalidadCiclista))
+            : undefined;
+          const local = rutaLocalConCorte(from, to, (d: LatLng) =>
+            findRoute(net, from, d, factorMod ? { factorCls: factorMod } : undefined)
+          );
           if (local) return localResult(local, from);
         }
       }

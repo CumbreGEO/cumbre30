@@ -25,6 +25,7 @@ import { Speedometer } from "@/components/Speedometer";
 import { SensorPanel } from "@/components/SensorPanel";
 import { ACCESOS_CICLISTAS, LIMIT_KMH } from "@/lib/park";
 import { MODALIDADES, TERRENOS, claveI18nModalidad, claveI18nTerreno, modalidadDe, terrenoDe } from "@/lib/modalidades";
+import { progresoRutaProyectada, type ProgresoRuta } from "@/lib/rutaProyectada";
 import { formatClock } from "@/lib/geo";
 import { formatStepRemaining, routeProgress, stepGlyph } from "@/lib/routing";
 import { estadoParque, horaSantiago } from "@/lib/horario";
@@ -154,6 +155,21 @@ export function RideView(p: Props) {
   const [climaOpen, setClimaOpen] = useState(false);
   // Fase F: ruta proyectada («Navegar» en una ficha) para el recordatorio.
   const proyectada = useRutaProyectada();
+  // FASE 4: seguimiento de la ruta proyectada durante el ride —
+  // progreso (%, km restantes) y aviso de salida de ruta (> 60 m).
+  // Es apoyo al ciclista: si falla, la grabación GPS sigue igual.
+  const [progRuta, setProgRuta] = useState<ProgresoRuta | null>(null);
+  const idxRutaRef = useRef(0);
+  useEffect(() => {
+    if (!proyectada || !p.position || !running) {
+      setProgRuta(null);
+      idxRutaRef.current = 0;
+      return;
+    }
+    const pr = progresoRutaProyectada(proyectada.coords, p.position, idxRutaRef.current);
+    idxRutaRef.current = pr.idx;
+    setProgRuta(pr);
+  }, [p.position, proyectada, running]);
 
   // ---- Avisos operativos en tiempo real (2026-11-14) ----
   // Fuente remota public/avisos.json en cumbregeo.cl; poll cada 5 min
@@ -658,6 +674,24 @@ export function RideView(p: Props) {
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+80px)] z-[45]">
         <div className="pointer-events-auto mx-auto max-w-md px-4">
           <div className="pointer-events-none absolute inset-x-0 -top-8 bottom-0 -z-10 bg-gradient-to-t from-background via-background/85 to-transparent" />
+          {/* FASE 4: seguimiento de la ruta proyectada (geometría, SIN
+              instrucciones giro a giro — eso es el motor de navegación) */}
+          {(running || paused) && proyectada && progRuta && (
+            <div className={`mb-2 rounded-xl border px-3 py-2 backdrop-blur ${progRuta.offRouteM > 60 ? "border-amber-600/70 bg-amber-950/60" : "border-sky-700/60 bg-sky-950/70"}`} role="status">
+              <div className="flex items-center gap-2 text-[12px] font-bold text-sky-300">
+                <Route className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{t("navr.siguiendo", proyectada.nombre)}</span>
+                <span className="shrink-0 font-mono tabular-nums">{Math.round(progRuta.pct)}%</span>
+                <span className="shrink-0 font-mono tabular-nums text-sky-200">{(progRuta.restanteM / 1000).toFixed(1)} km</span>
+              </div>
+              {progRuta.offRouteM > 60 && (
+                <p className="mt-1 flex items-center gap-1.5 text-[11px] font-bold text-amber-400">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  {t("navr.fueraRuta", Math.round(progRuta.offRouteM))}
+                </p>
+              )}
+            </div>
+          )}
           {idle ? (
             <div>
               {/* FASE 3: modalidad de la actividad — se elige antes de

@@ -150,6 +150,85 @@ export function conRouteRef<T extends Record<string, unknown>>(summary: T, proye
   };
 }
 
+// ---------- FASE 4: SEGUIMIENTO de la ruta proyectada ----------
+
+// La ruta ACTIVA del motor de navegación (useNavEngine) ya tiene
+// progreso/desviación/reroute giro a giro; la PROYECTADA (seguir un
+// GPX o una ruta del catálogo) es otro modo — guiar sobre geometría,
+// SIN instrucciones. FASE 4: el seguimiento de la proyectada deja de
+// ser solo un dibujo y entrega progreso + desviación + regreso.
+// Son métricas de APOYO al ciclista: jamás tocan al motor del ride
+// (si la navegación falla, la grabación GPS sigue como siempre).
+
+export type ProgresoRuta = {
+  /** Vértice más cercano POR DELANTE del avance (monotónico: no retrocede). */
+  idx: number;
+  /** Distancia total de la ruta (m). */
+  totalM: number;
+  /** Distancia recorrida hasta el vértice más cercano (m). */
+  recorridosM: number;
+  /** Distancia restante por la ruta (m). */
+  restanteM: number;
+  /** Porcentaje recorrido 0..100. */
+  pct: number;
+  /** Aproximación de desviación: distancia a la posición al vértice
+   *  más cercano (m). Precisión de vértice: suficiente para el aviso
+   *  de salida de ruta (> 60 m), sin proyectar sobre la arista. */
+  offRouteM: number;
+};
+
+function haversinePuntos(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const R = 6371000;
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLon = (b.lon - a.lon) * rad;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+/**
+ * Progreso de la posición sobre la geometría de la ruta proyectada.
+ * Búsqueda del vértice más cercano SIN ventana (O(n) por fix, n ~
+ * centenas: barato a 1 Hz) + avance MONOTÓNICO (quedar atrás por un
+ * fix viejo no retrocede el progreso). Función PURA, testeable.
+ */
+export function progresoRutaProyectada(
+  coords: { lat: number; lon: number }[],
+  pos: { lat: number; lon: number },
+  prevIdx = 0
+): ProgresoRuta {
+  const n = coords.length;
+  if (n < 2) {
+    return { idx: 0, totalM: 0, recorridosM: 0, restanteM: 0, pct: 0, offRouteM: 0 };
+  }
+  // distancias acumuladas entre vértices consecutivos
+  const acum: number[] = [0];
+  for (let i = 1; i < n; i++) acum.push(acum[i - 1] + haversinePuntos(coords[i - 1], coords[i]));
+  const totalM = acum[n - 1];
+
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < n; i++) {
+    const d = haversinePuntos(pos, coords[i]);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  // avance monotónico: nunca retroceder por ruido/fijaciones viejas
+  const idx = Math.max(best, Math.min(prevIdx, n - 1));
+  const recorridosM = acum[idx];
+  const restanteM = totalM - recorridosM;
+  return {
+    idx,
+    totalM,
+    recorridosM,
+    restanteM,
+    pct: totalM > 0 ? Math.min(100, Math.max(0, (recorridosM / totalM) * 100)) : 0,
+    offRouteM: bestD,
+  };
+}
+
 type StoreMinimo = {
   get(): { id: string; serverId?: string | null; completada?: boolean }[];
   update(id: string, patch: Record<string, unknown>): unknown | null;

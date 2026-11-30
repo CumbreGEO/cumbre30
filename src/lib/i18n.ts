@@ -1458,6 +1458,9 @@ const D: Record<string, E> = {
   "ter.mixto": ["Mixto", "Mixed", "Misto"],
   "ter.sendero": ["Sendero", "Trail", "Trilha"],
   "his.modalidad": ["Modalidad", "Ride type", "Modalidade"],
+  // ---------- FASE 4: seguimiento de ruta proyectada ----------
+  "navr.siguiendo": ["Siguiendo «{0}»", "Following «{0}»", "Seguindo «{0}»"],
+  "navr.fueraRuta": ["Saliste de la ruta ≈ {0} m: vuelve al trazado", "Off route ≈ {0} m: get back on track", "Fora da rota ≈ {0} m: volte ao traçado"],
 
   // ---------- instrucciones de ruta (routing / routingService) ----------
   "ruta.partePor": ["Parte por {0}", "Start on {0}", "Comece por {0}"],

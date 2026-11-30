@@ -106,6 +106,43 @@ export function metricasPrioritarias(m: Modalidad): MetricaClave[] {
   return METRICAS_POR_MODALIDAD[m];
 }
 
+// ---------- FASE 4: perfil de routing por modalidad ----------
+
+// Clases del grafo OSM local (red-ciclista.json): "tierra" = caminos
+// no pavimentados útiles para MTB/gravel; "rápidas" = calzadas con
+// tráfico que cada modalidad tolera distinto. La red base (PENALTY +
+// descuento de ciclovía) NO cambia: este factor multiplica.
+const CLASES_TIERRA = new Set(["path", "track", "footway"]);
+const CLASES_RAPIDAS = new Set(["primary", "primary_link", "secondary", "secondary_link"]);
+
+/**
+ * Sesgo de costo por modalidad para el A* del grafo LOCAL
+ * (routing.ts FindRouteOpts.factorCls). Limitación honesta: solo
+ * afecta la red local (cobertura fina del extracto cargado); OSRM
+ * mantiene su único perfil bici público para el resto de la ciudad.
+ *   · ruta: prefiere pavimento (senderos ×1.6)
+ *   · mtb: busca senderos (×0.55), evita avenidas rápidas (×1.5)
+ *   · gravel: mixto (senderos ×0.85, rápidas ×1.25)
+ *   · urbano: ciclovía sí (×0.5), senderos no (×2.2)
+ *   · cicloturismo: calles tranquilas (×0.9), nada de avenidas (×1.6)
+ */
+export function factorPorModalidad(m: Modalidad): (cls: string, ciclovia: boolean) => number {
+  switch (m) {
+    case "mtb":
+      return (cls) => (CLASES_TIERRA.has(cls) ? 0.55 : CLASES_RAPIDAS.has(cls) ? 1.5 : 1);
+    case "gravel":
+      return (cls) => (CLASES_TIERRA.has(cls) ? 0.85 : CLASES_RAPIDAS.has(cls) ? 1.25 : 1);
+    case "urbano":
+      return (cls) => (CLASES_TIERRA.has(cls) ? 2.2 : cls === "cycleway" ? 0.5 : CLASES_RAPIDAS.has(cls) ? 1.4 : 1);
+    case "cicloturismo":
+      return (cls) =>
+        CLASES_TIERRA.has(cls) ? 1.15 : CLASES_RAPIDAS.has(cls) ? 1.6 : cls === "residential" || cls === "living_street" ? 0.9 : 1;
+    case "ruta":
+    default:
+      return (cls) => (CLASES_TIERRA.has(cls) ? 1.6 : 1);
+  }
+}
+
 // ---------- filtros (historial / estadísticas) ----------
 
 export type FiltroModalidad = Modalidad | "todas";

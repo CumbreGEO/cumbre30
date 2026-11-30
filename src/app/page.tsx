@@ -272,7 +272,7 @@ export default function Home() {
   }, [userEmail]);
   // Navegación compartida: velocímetro (minimapa) + mapa grande.
   // Sigue viva también en pausa: revisar la ruta no requiere ride activo.
-  const nav = useNavEngine(ride.position, active);
+  const nav = useNavEngine(ride.position, active, ride.modalidad);
   // Rumbo (v1.12.8): course nativo del GPS (Doppler con avance ≥4 km/h) con
   // respaldo en el curso derivado del recorrido (≥3 m de avance); detenido
   // ambos dan null y la cámara conserva la última orientación válida.

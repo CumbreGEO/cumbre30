@@ -56,9 +56,14 @@ export type FindRouteOpts = {
   /** dirección permitida por ARISTA (sentido de marcha): índices u→v del
    *  grafo + coordenadas de ambos extremos. false bloquea el paso. Se usa
    *  para Pío Nono sólo subida y para el corte horario Tupahue → Cumbre
- *  (reglas del cliente, ver src/lib/reglasParque.ts). Las aristas del
- *  anclaje virtual del origen NO se filtran: el ciclista ya está ahí. */
+   *  (reglas del cliente, ver src/lib/reglasParque.ts). Las aristas del
+   *  anclaje virtual del origen NO se filtran: el ciclista ya está ahí. */
   edgeDirOk?: (u: number, v: number, uLat: number, uLon: number, vLat: number, vLon: number, cls: string, name: string) => boolean;
+  /** FASE 4: sesgo de costo por MODALIDAD ciclista (ver
+   *  lib/modalidades.factorPorModalidad). Multiplica el peso final de
+   *  la arista: MTB abarata senderos, ruta los encarece, urbano exige
+   *  ciclovía. La red base (PENALTY + CICLO_FACTOR) no cambia. */
+  factorCls?: (cls: string, ciclovia: boolean) => number;
   /** Índice EXACTO del nodo destino (anclaje preciso). El snap por defecto
    *  (snapInfo) corta en el primer nodo a <12 m por orden de índice, que en
    *  rejillas densas puede quedar a 11 m del punto pedido (via curva
@@ -403,7 +408,9 @@ export function findRoute(net: Network, from: LatLng, to: LatLng, opts?: FindRou
     const pv = { lat: net.nodes[edge.v][0], lon: net.nodes[edge.v][1] };
     const dU = Math.max(0.1, haversineM(edge.point, pu));
     const dV = Math.max(0.1, haversineM(edge.point, pv));
-    const pen = (PENALTY[edge.cls] ?? 1) * (edge.ciclovia ? CICLO_FACTOR : 1);
+    // FASE 4: el anclaje también respeta el sesgo de modalidad (sin
+    // esto, la arista virtual del origen esquivaba el factor)
+    const pen = (PENALTY[edge.cls] ?? 1) * (edge.ciclovia ? CICLO_FACTOR : 1) * (opts?.factorCls ? opts.factorCls(edge.cls, edge.ciclovia) : 1);
     const brU = bearing(edge.point, pu);
     const brV = bearing(edge.point, pv);
     const adj2 = net.adj.slice();
@@ -445,7 +452,8 @@ export function findRoute(net: Network, from: LatLng, to: LatLng, opts?: FindRou
         const pv2 = { lat: runNet.nodes[edgeT.v][0], lon: runNet.nodes[edgeT.v][1] };
         const dU2 = Math.max(0.1, haversineM(edgeT.point, pu2));
         const dV2 = Math.max(0.1, haversineM(edgeT.point, pv2));
-        const pen2 = (PENALTY[edgeT.cls] ?? 1) * (edgeT.ciclovia ? CICLO_FACTOR : 1);
+        // FASE 4: anclaje del destino con el mismo sesgo
+        const pen2 = (PENALTY[edgeT.cls] ?? 1) * (edgeT.ciclovia ? CICLO_FACTOR : 1) * (opts?.factorCls ? opts.factorCls(edgeT.cls, edgeT.ciclovia) : 1);
         const brU2 = bearing(edgeT.point, pu2);
         const brV2 = bearing(edgeT.point, pv2);
         const adj3 = runNet.adj.slice();
@@ -462,6 +470,11 @@ export function findRoute(net: Network, from: LatLng, to: LatLng, opts?: FindRou
   }
 
   const n = runNet.nodes.length;
+  // FASE 4: con factorCls el costo por metro puede bajar hasta
+  // PEN·factor ≈ 0.325 (ciclovía ×0.65 con factor ×0.5); la heurística
+  // debe quedar POR DEBAJO del costo real (admisibilidad) o el A* corta
+  // por atajos subóptimos antes de explorar la alternativa sesgada.
+  const hW = opts?.factorCls ? 0.325 : 0.65;
   const g = new Float64Array(n).fill(Infinity);
   const prevEdgeRef: Array<Network["adj"][number][number] | null> = new Array(n).fill(null);
   const prevNode = new Int32Array(n).fill(-1);
@@ -505,12 +518,14 @@ export function findRoute(net: Network, from: LatLng, to: LatLng, opts?: FindRou
       if (opts?.edgeDirOk && u !== virt) {
         if (!opts.edgeDirOk(u, e.to, runNet.nodes[u][0], runNet.nodes[u][1], nlat, nlon, e.cls, e.name)) continue;
       }
-      const ng = g[u] + e.w;
+      // FASE 4: peso con sesgo de modalidad (factorCls) sobre la red base
+      const wMod = e.w * (opts?.factorCls ? opts.factorCls(e.cls, e.ciclovia) : 1);
+      const ng = g[u] + wMod;
       if (ng < g[e.to]) {
         g[e.to] = ng;
         prevEdgeRef[e.to] = e;
         prevNode[e.to] = u;
-        const h = haversineM({ lat: runNet.nodes[e.to][0], lon: runNet.nodes[e.to][1] }, target) * 0.65;
+        const h = haversineM({ lat: runNet.nodes[e.to][0], lon: runNet.nodes[e.to][1] }, target) * hW;
         heap.push({ f: ng + h, i: e.to });
       }
     }
