@@ -653,6 +653,9 @@ export function ConfigTab({
   // color), Velocímetro (estilo, tamaño, vista previa), Minimapa,
   // Accesibilidad (claro/oscuro) e Idioma. La voz se retiró en
   // v1.13.15 (velocidad y probar voz pasaron a Seguridad → Alertas).
+  // Las opciones Pro de la matriz (temas/estilo velocímetro/minimapa
+  // grande) llevan badge en el menú cuando el plan es FREE.
+  const PRO_PERSO = new Set(["apariencia", "velocimetro", "minimapa"]);
   const SUBS_PERSO = [
     { id: "apariencia", icon: <Palette className="h-5 w-5" />, titulo: t("cfg.grTemas"), sub: t("cfg.subApariencia") },
     { id: "velocimetro", icon: <Gauge className="h-5 w-5" />, titulo: t("cfg.velocimetro"), sub: t("cfg.subVelocimetro") },
@@ -801,7 +804,15 @@ export function ConfigTab({
   const menuPerso = (
     <>
       {SUBS_PERSO.map((s2) => (
-        <TarjetaMenu key={s2.id} icon={s2.icon} title={s2.titulo} sub={s2.sub} onClick={() => setSub(s2.id)} />
+        <TarjetaMenu
+          key={s2.id}
+          icon={s2.icon}
+          // Baja del informe UX (v1.29.33): badge Pro visible en el menú —
+          // antes el gate solo se descubría al entrar y chocar con la nota.
+          title={!pro && PRO_PERSO.has(s2.id) ? `${s2.titulo} · 👑 Pro` : s2.titulo}
+          sub={s2.sub}
+          onClick={() => setSub(s2.id)}
+        />
       ))}
     </>
   );

@@ -1,10 +1,22 @@
 // Service Worker de Cumbre30
 // Estrategia conservadora: red primero con caché de respaldo, para no
 // interferir con HMR en desarrollo y seguir usable sin conexión.
-const CACHE = "cumbre30-v2";
+// v3 (v1.29.33, corrige UX-1): precachea el shell en install y sirve
+// los estáticos de Next (/_next/static, nombres con hash = inmutables)
+// cache-first. Con el tab bar eager (page.tsx), tras la primera visita
+// con red, cambiar de pestaña sin conexión no pide chunks desconocidos.
+const CACHE = "cumbre30-v3";
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+const PRECACHE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await Promise.allSettled(PRECACHE.map((u) => cache.add(new Request(u, { cache: "reload" }))));
+      self.skipWaiting();
+    })()
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -52,6 +64,12 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return; // tiles OSM → red
   // Íconos y manifest: caché primero (inmutables por nombre)
   if (url.pathname.startsWith("/icons/") || url.pathname === "/manifest.webmanifest") {
+    event.respondWith(cacheFirst(req));
+    return;
+  }
+  // Estáticos de Next (v3, UX-1): nombres con hash → nunca cambian de
+  // contenido, cache-first es seguro y evita pedirlos de nuevo en línea.
+  if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(req));
     return;
   }

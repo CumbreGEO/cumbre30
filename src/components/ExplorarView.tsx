@@ -173,6 +173,11 @@ function ExplorarView({
   const [destacadasNota, setDestacadasNota] = useState(false);
   // Muro de experiencias (2026-11-21): feed real de la comunidad.
   const [muro, setMuro] = useState<MuroExperiencias | null>(null);
+  // UX-4 (v1.29.33): rutas PUBLICADAS del servidor. El conteo y la
+  // lista de «Mis rutas» mostraban 00 aunque el ciclista tuviera
+  // publicaciones, porque solo se miraba el store local del dispositivo
+  // (borradores del editor). El servidor es la verdad para publicadas.
+  const [publicadasServidor, setPublicadasServidor] = useState<RutaServidor[] | null>(null);
   // Filtros del muro (propuesta Pro): controlarlos sin plan abre el
   // modal Pro; el feed se reconsulta con cada cambio aplicado.
   const [filtros, setFiltros] = useState<FiltrosMuro>(FILTROS_MURO_VACIOS);
@@ -278,6 +283,33 @@ function ExplorarView({
   const listaBorradores = rutas.filter((r) => r.status === "borrador");
   const trazasSegmento = trazas.filter((tz) => tz.kind === "segmento");
 
+  // UX-4: GET /api/routes lista las rutas del propio usuario
+  // (ownerId=me — route.ts:49). Sin sesión no se consulta (misma
+  // política de invitado que el muro: sin 401). Si falla la red, el
+  // conteo cae al store local como respaldo honesto.
+  useEffect(() => {
+    let alive = true;
+    const ir = async () => {
+      if (!userEmail) {
+        if (alive) setPublicadasServidor(null);
+        return;
+      }
+      try {
+        const r = await fetch("/api/routes", { credentials: "include" });
+        if (!r.ok) throw new Error(String(r.status));
+        const d = (await r.json()) as { routes?: RutaServidor[] };
+        if (alive) setPublicadasServidor(d.routes ?? []);
+      } catch {
+        if (alive) setPublicadasServidor(null);
+      }
+    };
+    const id = setTimeout(() => void ir(), 0);
+    return () => {
+      alive = false;
+      clearTimeout(id);
+    };
+  }, [userEmail]);
+
   /** Descarga el GPX de una ruta local (mismo patrón que la ficha). */
   const descargarGpx = (r: RutaV2): void => {
     const slug = (r.nombre || "ruta-cumbre30").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "ruta-cumbre30";
@@ -368,8 +400,10 @@ function ExplorarView({
                   {sw.ico}
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-bold">{sw.b}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">{sw.small}</span>
+                  {/* Baja del informe UX (v1.29.33): el truncate cortaba el
+                      nombre clave («Rutas y seg…»). Ahora envuelve a 2 líneas. */}
+                  <span className="block text-[12.5px] font-bold leading-snug">{sw.b}</span>
+                  <span className="block text-[11px] leading-snug text-muted-foreground">{sw.small}</span>
                 </span>
               </button>
             ))}
@@ -401,10 +435,30 @@ function ExplorarView({
               <p className="text-[13px] text-muted-foreground">{t("ex.rutasSub")}</p>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <StatCard n={rutas.length} label={t("ex.statCreadas")} />
-                <StatCard n={listaPublicadas.length} label={t("ex.statPublicadas")} />
+                {/* UX-4: el servidor es la verdad para publicadas; sin
+                    datos (offline / sin sesión) respaldo al store local. */}
+                <StatCard n={publicadasServidor ? publicadasServidor.length : listaPublicadas.length} label={t("ex.statPublicadas")} />
                 <StatCard n={listaBorradores.length} label={t("ex.statBorradores")} />
               </div>
-              {rutas.length === 0 ? (
+              {rutas.length === 0 && publicadasServidor && publicadasServidor.length > 0 && (
+                // UX-4: sin borradores locales pero CON publicaciones en
+                // el servidor — en vez del vacío que pedía «créalas»,
+                // se listan las publicadas (creadas en este u otro
+                // dispositivo) para cerrar la inconsistencia.
+                <div className="mt-3 rounded-xl border border-border bg-card/60 p-3" data-testid="ex-publicadas-servidor">
+                  <p className="text-[12px] font-bold text-foreground">{t("ex.publicadasServTitulo", publicadasServidor.length)}</p>
+                  <ul className="mt-1.5 grid gap-1">
+                    {publicadasServidor.slice(0, 8).map((r) => (
+                      <li key={r.id} className="flex min-w-0 items-baseline gap-2 text-[12px]">
+                        <span className="min-w-0 flex-1 truncate text-foreground/90">{r.nombre}</span>
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{r.distKm.toFixed(1)} km</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-[11px] leading-snug text-muted-foreground/80">{t("ex.publicadasServNota")}</p>
+                </div>
+              )}
+              {rutas.length === 0 && !publicadasServidor?.length ? (
                 <p className="mt-5 rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">{t("ex.vacioRutas")}</p>
               ) : (
                 <ul className="mt-3 grid gap-1.5">
@@ -870,6 +924,10 @@ function ExplorarView({
     </div>
   );
 }
+
+/** UX-4: fila de ruta publicada que devuelve GET /api/routes (solo lo
+ *  que la lista de «Publicadas» necesita; el resto queda en el servidor). */
+type RutaServidor = { id: string; nombre: string; distKm: number; status: string; dificultadFisica: number };
 
 /** Caja de estadística (mockup: .stat). */
 function StatCard({ n, label }: { n: number; label: string }) {

@@ -76,6 +76,7 @@ export function AppDrawer({
   username,
   email,
   onNavigate,
+  onIrDesafios,
 }: {
   open: boolean;
   onClose: () => void;
@@ -83,6 +84,9 @@ export function AppDrawer({
   username?: string;
   email?: string;
   onNavigate: (s: MenuScreen) => void;
+  /** UX-6 (v1.29.33): entrada directa a «Desafíos y recompensas»
+   *  (abre Perfil Ciclista con la sección preseleccionada). */
+  onIrDesafios?: () => void;
 }) {
   const rides = useSyncExternalStore(historyStore.subscribe, historyStore.get, historyStore.getServer);
   useLang();
@@ -161,6 +165,12 @@ export function AppDrawer({
           <p className="px-1 pb-1 pt-2 text-[10.5px] font-extrabold uppercase tracking-widest text-muted-foreground/70">{t("drawer.zonaActividad")}</p>
           <MenuItem icon={<History className="h-5 w-5" />} label={t("menu.historial")} onClick={() => go("historial")} />
           <MenuItem icon={<ChartLine className="h-5 w-5" />} label={t("menu.stats")} onClick={() => go("stats")} />
+          {/* UX-6 (v1.29.33): los desafíos llevan 2 filas de la matriz
+              FREE/PRO — merecen entrada propia en el drawer en vez de
+              quedar enterrados como sub-pestaña de Perfil Ciclista. */}
+          {onIrDesafios && (
+            <MenuItem icon={<Trophy className="h-5 w-5" />} label={t("menu.premios")} onClick={onIrDesafios} />
+          )}
           {/* Cultura Ciclista (2026-11-22): catálogo editorial propio —
               libros, películas y documentales del ciclismo. */}
           <MenuItem icon={<BookOpen className="h-5 w-5" />} label={t("menu.cultura")} hint={t("drawer.culturaHint")} onClick={() => go("cultura")} />

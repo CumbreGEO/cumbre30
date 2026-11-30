@@ -154,7 +154,11 @@ const D: Record<string, E> = {
   "ride.pausar": ["Pausar", "Pause", "Pausar"],
   "ride.reanudar": ["Reanudar", "Resume", "Retomar"],
   "ride.finalizarAria": ["Finalizar y guardar ride", "Finish and save ride", "Finalizar e salvar pedal"],
+  "ride.fin": ["Fin", "End", "Fim"],
   "ride.fuenteLeyenda": ["Fuente: {0} (GPS en la app · demo en la web)", "Source: {0} (GPS in the app · demo on the web)", "Fonte: {0} (GPS no app · demo na web)"],
+  // UX-7 (v1.29.33): leyenda directa por fuente, sin el paréntesis ambiguo.
+  "ride.fuenteDemoWeb": ["Recorrido de demostración de la web; la app Android graba con GPS real", "Web demo ride; the Android app records with real GPS", "Pedalada de demonstração da web; o app Android grava com GPS real"],
+  "ride.fuenteGpsWeb": ["GPS real activo; la app Android graba con GPS real", "Real GPS active; the Android app records with real GPS", "GPS real ativo; o app Android grava com GPS real"],
   "ride.demo": ["Demo", "Demo", "Demo"],
   "ride.gpsReal": ["GPS real", "Real GPS", "GPS real"],
   "ride.distancia": ["Distancia", "Distance", "Distância"],
@@ -1178,6 +1182,11 @@ const D: Record<string, E> = {
 
   // ---------- errores de sesión / servidor (useMe) ----------
   "me.errInesperado": ["Error inesperado.", "Unexpected error.", "Erro inesperado."],
+  // Pantalla de error de render (app/error.tsx, v1.29.33): reemplaza la
+  // pantalla blanca de Next por una tarjeta con reintentar, 3 idiomas.
+  "err.titulo": ["Algo se interrumpió en esta pantalla", "Something interrupted this screen", "Algo interrompeu esta tela"],
+  "err.mensaje": ["No se pudo cargar esta sección. Tus viajes y datos están a salvo en este dispositivo.", "This section could not load. Your rides and data are safe on this device.", "Não foi possível carregar esta seção. Suas pedaladas e dados estão seguros neste dispositivo."],
+  "err.reintentar": ["Reintentar", "Try again", "Tentar novamente"],
   "me.sinConexion": ["Sin conexión con el servidor.", "No connection to the server.", "Sem conexão com o servidor."],
   "me.googleSoloApp": ["El inicio con Google está disponible en la app Android.", "Google sign-in is available in the Android app.", "O login com Google está disponível no app Android."],
   "me.googleErr": ["No pudimos completar el inicio con Google.", "Could not complete Google sign-in.", "Não foi possível concluir o login com Google."],
@@ -1597,6 +1606,10 @@ const D: Record<string, E> = {
   "qr.errGrande": ["La imagen es demasiado grande (máximo 12 MB).", "The image is too large (12 MB maximum).", "A imagem é grande demais (máximo de 12 MB)."],
   "qr.errProceso": ["No pudimos procesar la imagen. Intenta con otra.", "We could not process the image. Try another one.", "Não conseguimos processar a imagem. Tente outra."],
   "qr.intro": ["El registro Pedalea Seguro es para ciclistas de montaña (MTB y enduro) que usan los senderos de enduro habilitados del parque. Lo haces en pedaleaseguro.parquemet.cl -con ClaveÚnica o formulario manual- y ahí Parquemet te entrega tu QR y tu número de registro. Esta app no genera ni gestiona ese QR: solo te sirve para guardarlo y mostrarlo cuando lo pidan. La imagen se guarda solo en tu teléfono. Los ciclistas de ruta y recreativos quedan eximidos del registro QR.", "Pedalea Seguro registration is for mountain bikers (MTB and enduro) who ride the park's authorized enduro trails. You do it at pedaleaseguro.parquemet.cl -with ClaveÚnica or the manual form- and there Parquemet gives you your QR and your registration number. This app does not generate or manage that QR: it only lets you keep it and show it when asked. The image is saved on your phone only. Route and recreational cyclists are exempt from the QR registration.", "O registro Pedalea Seguro é para ciclistas de montanha (MTB e enduro) que usam as trilhas de enduro habilitadas do parque. Você o faz em pedaleaseguro.parquemet.cl -com ClaveÚnica ou formulário manual- e lá o Parquemet entrega seu QR e seu número de registro. Este app não gera nem gerencia esse QR: ele serve só para guardá-lo e mostrá-lo quando pedirem. A imagem fica salva apenas no seu telefone. Ciclistas de rota e recreativos ficam isentos do registro QR."],
+  // UX-5 (v1.29.33): versión en bullets del párrafo intro (consulta de terreno).
+  "qr.quien": ["¿Quién se registra? Solo MTB y enduro en senderos habilitados; ruta y recreativos, eximidos.", "Who registers? MTB and enduro on authorized trails only; route and recreational riders are exempt.", "Quem se registra? Só MTB e enduro em trilhas habilitadas; rota e recreativos, isentos."],
+  "qr.donde": ["¿Dónde? En pedaleaseguro.parquemet.cl — Parquemet te entrega el QR y el número de registro.", "Where? At pedaleaseguro.parquemet.cl — Parquemet issues your QR and registration number.", "Onde? Em pedaleaseguro.parquemet.cl — o Parquemet emite seu QR e número de registro."],
+  "qr.privado": ["Tu QR: la app solo lo guarda y lo muestra; la imagen vive únicamente en este teléfono.", "Your QR: the app only stores and shows it; the image lives on this phone only.", "Seu QR: o app só o guarda e mostra; a imagem fica somente neste telefone."],
   "qr.fechasTitulo": ["Fechas del programa", "Program dates", "Datas do programa"],
   "qr.fechas1": ["Marcha blanca desde el ", "Soft launch from ", "Marcha branca a partir de "],
   "qr.fecha1": ["1 de diciembre de 2026", "December 1, 2026", "1 de dezembro de 2026"],
@@ -1779,6 +1792,9 @@ const D: Record<string, E> = {
   "ex.bibAbierta": ["Biblioteca completa", "Full library", "Biblioteca completa"],
   "ex.nuevaRuta": ["Crear ruta", "Create route", "Criar rota"],
   "ex.vacioRutas": ["Aún no tienes rutas: créalas en el mapa o importa un GPX.", "No routes yet: create them on the map or import a GPX.", "Ainda sem rotas: crie no mapa ou importe um GPX."],
+  // UX-4 (v1.29.33): publicadas del servidor cuando no hay borradores locales.
+  "ex.publicadasServTitulo": ["Publicadas en Cumbre30 ({0})", "Published on Cumbre30 ({0})", "Publicadas no Cumbre30 ({0})"],
+  "ex.publicadasServNota": ["Publicadas desde este u otro dispositivo: los ciclistas las encuentran en Comunidad.", "Published from this or another device: cyclists find them under Community.", "Publicadas deste ou outro dispositivo: os ciclistas as encontram na Comunidade."],
   "ex.segSub": ["Tramos que quieres guardar, revisar o seguir a tu propio ritmo.", "Stretches you want to keep, review or ride at your own pace.", "Trechos que quer guardar, revisar ou pedalar no seu ritmo."],
   "ex.segStatGuardados": ["Segmentos guardados", "Saved segments", "Segmentos salvos"],
   "ex.segStatMotor": ["Trazados con el motor", "Drawn with the router", "Traçados com o roteador"],

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
+  ChevronDown,
   ExternalLink,
   IdCard,
   Maximize2,
@@ -152,23 +153,39 @@ export default function Wallet() {
   return (
     <div className="flex flex-col gap-4">
       {/* ---- QR Pedalea Seguro (Parquemet) ---- */}
+      {/* UX-5 (v1.29.33): era un párrafo único de 8 líneas justificadas —
+          muro de texto para una consulta típica de terreno. Ahora: 3
+          bullets cortos (quién / dónde / qué guarda la app). */}
       <Card className="bg-card/80 border-border p-4">
         <div className="flex items-start gap-3">
           <IdCard className="h-5 w-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
-          <div className="text-sm text-muted-foreground">
+          <div className="min-w-0 text-sm">
             <p className="font-medium text-foreground">QR Pedalea Seguro (Parquemet)</p>
-            <p className="mt-1 leading-relaxed text-justify">{t("qr.intro")}</p>
+            <ul className="mt-1.5 grid gap-1.5 text-[13px] leading-snug text-muted-foreground">
+              {[t("qr.quien"), t("qr.donde"), t("qr.privado")].map((b) => (
+                <li key={b} className="flex items-start gap-2">
+                  <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
+                  <span className="min-w-0">{b}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </Card>
 
       {/* ---- Fechas clave del programa ---- */}
+      {/* UX-5: el segundo párrafo largo pasa a acordeón — cerrado por
+          defecto, un toque lo despliega. El CTA de registro queda
+          siempre visible porque es la acción de la pantalla. */}
       <Card className="bg-card/80 border-border p-4">
-        <div className="flex items-start gap-3">
-          <CalendarDays className="h-5 w-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
-          <div className="flex-1 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">{t("qr.fechasTitulo")}</p>
-            <p className="mt-1 leading-relaxed text-justify">
+        <details className="group">
+          <summary className="flex cursor-pointer select-none items-center gap-3 list-none [&::-webkit-details-marker]:hidden">
+            <CalendarDays className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="flex-1 text-sm font-medium text-foreground">{t("qr.fechasTitulo")}</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="mt-2.5 text-[13px] leading-snug text-muted-foreground">
+            <p>
               {t("qr.fechas1")}
               <span className="font-medium text-foreground">{t("qr.fecha1")}</span>
               {t("qr.fechas2")}
@@ -183,7 +200,7 @@ export default function Wallet() {
               <ExternalLink className="h-4 w-4 mr-2" /> {t("qr.irRegistro")}
             </Button>
           </div>
-        </div>
+        </details>
       </Card>
 
       <input

@@ -122,9 +122,13 @@ function Radar({ scores }: { scores: PerfilSummary["scores"] }) {
 export function PerfilTab({
   onGoCuenta,
   onGoPro,
+  seccionInicial,
 }: {
   onGoCuenta?: () => void;
   onGoPro?: () => void;
+  /** UX-6 (v1.29.33): entrada directa desde el drawer a «Desafíos y
+   *  recompensas» sin pasar por la pestaña ADN. */
+  seccionInicial?: Seccion;
 }) {
   useLang();
   const { me } = useMe();
@@ -151,7 +155,11 @@ export function PerfilTab({
   // Secciones del Perfil (v1.14.0). La invitación por enlace de amigo
   // (/geo?agregar=usuario) ya NO aterriza aquí: va a Comunidad →
   // Siguiendo (AmigosTab, 2026-11-22).
-  const [seccion, setSeccion] = useState<Seccion>("adn");
+  const [seccion, setSeccion] = useState<Seccion>(seccionInicial ?? "adn");
+  // Si el drawer pide la sección cuando el tab ya está montado, cambia al vuelo.
+  useEffect(() => {
+    if (seccionInicial) setSeccion(seccionInicial);
+  }, [seccionInicial]);
 
   const cargar = useCallback(async () => {
     if (url === null || !hasSession) {

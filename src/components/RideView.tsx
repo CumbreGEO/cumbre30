@@ -136,7 +136,13 @@ export function RideView(p: Props) {
   // revertía la apertura/cierre y la caja parecía no funcionar.
   const [cajaTab, setCajaTab] = useState<"stats" | "bitacora">("stats");
   const [cajaManual, setCajaManual] = useState<boolean | null>(null);
-  const cajaAbierta = cajaManual ?? idle;
+  // UX-2 (v1.29.33): cerrada por defecto también en reposo. Antes se
+  // abría sola al detenerse (`cajaManual ?? idle`), pero el dock fijo
+  // de chips + Iniciar ride (~230 px) le cae ENCIMA: la 2ª fila de
+  // stats (Pendiente/Precisión/En parque) asomaba recortada bajo la
+  // leyenda como texto fantasma. Ahora abre con un toque en el
+  // summary y el espaciador del final deja scrollearla sobre el dock.
+  const cajaAbierta = cajaManual ?? false;
   // Personalización Pro: estilo/tamaño del velocímetro y altura del minimapa.
   const theme = useRideTheme();
   const mm = minimapHeight(theme.minimapSize);
@@ -673,7 +679,12 @@ export function RideView(p: Props) {
           tapaba la mitad superior del nav). */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+80px)] z-[45]">
         <div className="pointer-events-auto mx-auto max-w-md px-4">
-          <div className="pointer-events-none absolute inset-x-0 -top-8 bottom-0 -z-10 bg-gradient-to-t from-background via-background/85 to-transparent" />
+          {/* UX-2 (v1.29.33): el degradado translúcido dejaba ver el
+              contenido que scrollea por detrás (texto fantasma de
+              DISTANCIA/TIEMPO y de la caja de stats entre los chips).
+              Dock opaco con borde superior redondeado: legibilidad
+              primero en la pantalla que se mira mientras se pedalea. */}
+          <div className="pointer-events-none absolute inset-x-0 -top-3 bottom-0 -z-10 rounded-t-2xl border-t border-border/60 bg-background shadow-[0_-10px_30px_rgba(0,0,0,0.55)]" />
           {/* FASE 4: seguimiento de la ruta proyectada (geometría, SIN
               instrucciones giro a giro — eso es el motor de navegación) */}
           {(running || paused) && proyectada && progRuta && (
@@ -758,7 +769,9 @@ export function RideView(p: Props) {
                 <Play className="h-6 w-6" /> {t("ride.iniciar")}
               </Button>
               <p className="mt-1 text-center text-[11px] text-muted-foreground">
-                {t("ride.fuenteLeyenda", p.source === "sim" ? t("ride.demo") : t("ride.gpsReal"))} · {t(claveI18nModalidad(modalidadDe(p.modalidad)))}{p.terreno ? ` · ${t(claveI18nTerreno(terrenoDe(p.terreno) ?? "asfalto"))}` : ""}
+                {/* UX-7 (v1.29.33): «Fuente: Demo (GPS en la app · demo en la
+                    web)» se leía enredado. Frase directa según la fuente. */}
+                {p.source === "sim" ? t("ride.fuenteDemoWeb") : t("ride.fuenteGpsWeb")} · {t(claveI18nModalidad(modalidadDe(p.modalidad)))}{p.terreno ? ` · ${t(claveI18nTerreno(terrenoDe(p.terreno) ?? "asfalto"))}` : ""}
               </p>
             </div>
           ) : (
@@ -779,12 +792,18 @@ export function RideView(p: Props) {
                   <Play className="h-6 w-6" /> {t("ride.reanudar")}
                 </Button>
               )}
+              {/* Baja del informe UX (v1.29.33): el botón cuadrado solo con
+                  icono no comunicaba qué hace frente a PAUSAR. Ahora lleva
+                  etiqueta y un poco más de ancho. */}
               <Button
                 onClick={p.onFinish}
-                className="h-16 w-16 shrink-0 rounded-2xl bg-red-950/60 text-red-300 shadow-xl hover:bg-red-900"
+                className="h-16 w-24 shrink-0 rounded-2xl bg-red-950/60 text-red-300 shadow-xl hover:bg-red-900"
                 aria-label={t("ride.finalizarAria")}
               >
-                <Square className="h-6 w-6" />
+                <span className="flex flex-col items-center leading-none">
+                  <Square className="h-6 w-6" />
+                  <span className="mt-0.5 text-[10px] font-extrabold uppercase tracking-wide">{t("ride.fin")}</span>
+                </span>
               </Button>
             </div>
           )}
@@ -928,8 +947,11 @@ export function RideView(p: Props) {
 
       {/* Holgura final: permite scrollear hasta ver el último elemento
           por encima del botón flotante (main trae pb-28 por el nav;
-          el botón + su leyenda llegan a ~145px del borde inferior). */}
-      <div className="h-10" aria-hidden />
+          el botón + su leyenda llegan a ~145px del borde inferior).
+          UX-2 (v1.29.33): en reposo el dock lleva además los chips de
+          modalidad/terreno (~85px extra) — sin este espacio, la caja
+          de estadísticas quedaba permanentemente tapada por el dock. */}
+      <div className={idle ? "h-48" : "h-10"} aria-hidden />
 
       {/* Tarjeta de emergencia (funciona sin conexión: tel: y compartir) */}
       {sosOpen && (

@@ -62,44 +62,23 @@ function Loading({ k, className }: { k: string; className: string }) {
   );
 }
 
-const Wallet = dynamic(() => import("@/components/Wallet"), {
-  ssr: false,
-  loading: () => (
-    <Loading
-      k="pg.cargandoBilletera"
-      className="h-40 rounded-xl border border-border bg-card flex items-center justify-center"
-    />
-  ),
-});
+// Tab bar 100% eager (v1.29.33, corrige UX-1): las 4 pantallas de la
+// barra inferior viajan en el bundle principal, así que tras la primera
+// carga con red, navegar entre pestañas SIN CONEXIÓN ya no dispara la
+// carga de un chunk lazy que el SW no tiene (crash offline Credencial).
+import Wallet from "@/components/Wallet";
+import ExplorarView from "@/components/ExplorarView";
+import { PerfilTab } from "@/components/PerfilTab";
 
 // Rediseño Explorar (2026-11-21): la pestaña ya no ES el mapa — es el
 // módulo «Rutas, segmentos y comunidad» (ExplorarView) y el mapa vive
 // como una subsección más dentro de él.
-const ExplorarView = dynamic(() => import("@/components/ExplorarView"), {
-  ssr: false,
-  loading: () => (
-    <Loading
-      k="pg.cargandoMapa"
-      className="h-full min-h-[420px] bg-card flex items-center justify-center"
-    />
-  ),
-});
 
 const ProfileTab = dynamic(() => import("@/components/ProfileTab"), {
   ssr: false,
   loading: () => (
     <Loading
       k="pg.cargandoPerfil"
-      className="h-40 rounded-xl border border-border bg-card flex items-center justify-center"
-    />
-  ),
-});
-
-const PerfilTab = dynamic(() => import("@/components/PerfilTab").then((m) => ({ default: m.PerfilTab })), {
-  ssr: false,
-  loading: () => (
-    <Loading
-      k="pg.cargandoCiclista"
       className="h-40 rounded-xl border border-border bg-card flex items-center justify-center"
     />
   ),
@@ -173,6 +152,9 @@ export default function Home() {
   const { me, ready } = useMe();
   const { pro } = useProLicense();
   const [screen, setScreen] = useState<Screen>("ride");
+  // UX-6 (v1.29.33): sección inicial del Perfil Ciclista — el drawer
+  // lleva directo a «Desafíos y recompensas» sin pasar por la ADN.
+  const [perfilSeccion, setPerfilSeccion] = useState<"adn" | "desafios" | undefined>(undefined);
   // Subsección activa del módulo Explorar (rediseño 2026-11-21): el
   // módulo es controlado desde aquí para que el velocímetro pueda
   // abrir directo el mapa («Explorar mapa») y la pestaña recuerde
@@ -465,6 +447,7 @@ export default function Home() {
           <PerfilTab
             onGoCuenta={() => go("perfil")}
             onGoPro={() => go("planes")} // desafíos Pro → comparación FREE/PRO
+            seccionInicial={perfilSeccion}
           />
         )}
 
@@ -533,6 +516,10 @@ export default function Home() {
         username={me?.user.username}
         email={me?.user.email}
         onNavigate={(s) => go(s)}
+        onIrDesafios={() => {
+          setPerfilSeccion("desafios");
+          go("ciclista");
+        }}
       />
 
       {/* Modal contextual de funciones Pro (buscador / marcadores) */}

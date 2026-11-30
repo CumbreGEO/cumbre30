@@ -1,6 +1,6 @@
 # Informe de revisión de módulos y experiencia de usuario — Cumbre30
 
-**Fecha:** 2026-11-30 · **Build:** v1.29.31 (standalone local, base QA sembrada)
+**Fecha:** 2026-11-30 · **Build:** v1.29.31 (standalone local, base QA sembrada) · **Correcciones:** v1.29.33 (ver §8)
 **Método:** recorrido real en navegador Chromium con viewport de teléfono **412×915** (formato real del ciclocomputador), sesión autenticada por cookie, contenido sembrado (6 rutas públicas con POIs, 3 experiencias de muro, 14 viajes GPS con métricas coherentes) y prueba de falta de conexión con emulación offline. Capturas en [`download/revision-ux/`](revision-ux/). Se revisó el código de soporte donde la pantalla no alcanzaba a demostrar el comportamiento.
 **Fuera de alcance de esta pasada:** APK nativo (sensores Bluetooth reales, voz en segundo plano), iOS, tablet y escritorio — de eso responden las suites automatizadas (fase2/fase3, 23 suites en verde).
 
@@ -12,11 +12,11 @@
 |---|---|---|---|
 | UX-1 | 🔴 Alta | Sin conexión, navegar a **Credencial crashea la app** (chunk no precacheado y sin error boundary en todo `src/`) → pantalla blanca | Credencial |
 | UX-2 | 🔴 Alta | En la vista Ride **pre-ride**, los chips de tipo/terreno **tapan la fila de métricas** (Pendiente / Precisión / En parque): texto fantasma visible | Inicio |
-| UX-3 | 🟡 Media | El buscador FREE **"Ir a..."** imita un `<select>` nativo (chevron) pero abre el paywall — affordance engañosa | Inicio / FREE-PRO |
+| UX-3 | ⚪ Falso positivo | ~~El buscador "Ir a..." imita un select pero abre el paywall~~ — verificado en vivo: el select del minimapa es REAL y funcional (accesos en bici + listado); la puerta Pro del texto libre (SearchCard) ya tiene el diseño correcto con badge PRO | Inicio |
 | UX-4 | 🟡 Media | **"Mis rutas" cuenta solo lo del dispositivo** (00) aunque el usuario tenga rutas publicadas en el servidor; el empty state le pide crear rutas | Exploración |
 | UX-5 | 🟡 Media | La vista **Credencial es un muro de texto** (2 párrafos largos ~14px) para algo que se consulta rápido en terreno | Credencial |
 | UX-6 | 🟡 Media | **Desafíos y recompensas** viven como sub-pestaña dentro de Perfil → profundidad de navegación inconsistente con su peso comercial (2 filas de la matriz) | Estadísticas |
-| UX-7 | 🟡 Media | Microcopy ambiguo: **"Recolecta · 17:28"** (¿qué recolecta?) y **"Fuente: Demo (...)"** de lectura confusa | Inicio |
+| UX-7 | 🟡 Media (parcial) | ~~"Recolecta · 17:28"~~ — es **"Recoleta"**, la comuna real geocodificada (BigDataCloud): dato correcto, no microcopy. Queda la leyenda **"Fuente: Demo (...)"**, que sí era confusa | Inicio |
 | UX-8..12 | 🟢 Baja | Truncamientos de chips/cards, guion final en "C30P-XXXX-", sin badge Pro en el menú de Personalización, botón de detener más pequeño que Pausar, banner Parquemet alto en primera pantalla | Varias |
 
 **Lo que está muy bien (verificado en pantalla, no en el papel):** jerarquía del ride en vivo impecable (velocímetro gigante, distancia/tiempo claras, filtros desaparecen al pedalear, "Demo activo" honesto); el motor de estadísticas es **exactamente consistente** (verificación numérica abajo); caps FREE comunicados con honestidad; plan Pro con propuesta de valor clarísima ($7.650 pago único) y activación en 3 pasos; locks centralizados con i18n completo; la app shell **resiste offline** (tiles cacheados, todo el resto navegable); el servidor **recalcula y valida** los datos declarados (distancia de una ruta sembrada se corrigió sola).
@@ -109,3 +109,26 @@ node scripts/revision-ux-drive.mjs && node scripts/revision-ux-drive2.mjs
 ```
 
 **Prioridad sugerida de correcciones (sin tocar fase 7 congelada):** UX-1 (error boundary + precache, ~1h, elimina el único crash conocido) → UX-2 (reordenar banda pre-ride) → UX-4 (sección Publicadas vía API existente) → el resto son ajustes de copy/estilo incrementales.
+
+---
+
+## 8. Correcciones aplicadas (v1.29.33) — Implementar → QA → OK
+
+Todas las correcciones se implementaron, se verificaron in-vivo (capturas `fix-*.png` en [`download/revision-ux/`](revision-ux/)) y pasaron el QA integral: **build OK, typecheck 0 en src/ y tests/, 23/23 suites verdes** por su runner previsto (`npx tsx tests/<suite>` — la única falla inicial, `api-routes`, era una precondición ambiental: usuarios de test de la sesión anterior persistidos en la base QA, resuelta limpiándolos, mismo caso que v1.29.31).
+
+| Fix | Corrección aplicada | QA |
+|---|---|---|
+| UX-1 | `app/error.tsx` + `app/global-error.tsx` (red de seguridad con Reintentar, i18n ×3) · tab bar 100% eager (Wallet/ExplorarView/PerfilTab al bundle principal) · SW v3: precache del shell en install + `/_next/static` cache-first · **bug latente corregido de paso**: `RegisterSW` dependía del evento `load`, que con bundle grande puede dispararse antes de la hidratación → el SW nunca se registraba; ahora registra directo al montar | [`qa1-off-credencial.png`](revision-ux/qa1-off-credencial.png) · [`qa1-off-explorar.png`](revision-ux/qa1-off-explorar.png): 4 pestañas navegan offline sin crash, SW registrado con caché `cumbre30-v3` |
+| UX-2 | Dock fijo de chips+Iniciar **opaco** con borde superior redondeado (antes degradado translúcido → texto fantasma) · caja «Estadísticas y bitácora» **cerrada por defecto en reposo** (se abría sola y el dock le caía encima; era el origen del texto fantasma) · espaciador condicional para scrollearla sobre el dock | [`fix-preride.png`](revision-ux/fix-preride.png): chips limpios, cero ghosting, sin fila recortada |
+| UX-3 | Sin corrección: **falso positivo** — el select del minimapa es funcional (no abre paywall); la puerta Pro del texto libre ya tenía badge PRO+corona | select ejecutado en vivo: sin modal Pro, opciones reales |
+| UX-4 | «Publicadas» ahora cuenta el **servidor** (`GET /api/routes`, ownerId=me, ya existente sin usarse) con respaldo al store local si no hay red; sin borradores locales pero con publicaciones, lista las publicadas con nombre y km en vez del vacío que pedía «créalas» | contadores en vivo `00/06/00` + lista «Publicadas en Cumbre30 (6)» ([`fix-misrutas.png`](revision-ux/fix-misrutas.png)) |
+| UX-5 | Muro de texto → **3 bullets** (quién se registra / dónde / qué guarda la app) + fechas en **acordeón** cerrado; sin texto justificado | [`fix-credencial.png`](revision-ux/fix-credencial.png): 3 bullets, acordeón cerrado por defecto |
+| UX-6 | Entrada propia **«Desafíos y recompensas» en el drawer** (zona Mi actividad) → abre Perfil Ciclista con la sección preseleccionada (`seccionInicial`) | [`fix-desafios.png`](revision-ux/fix-desafios.png): aterriza directo con la pestaña activa |
+| UX-7 | Leyenda por fuente sin el paréntesis ambiguo: «Recorrido de demostración de la web; la app Android graba con GPS real». (La parte de «Recolecta» era la comuna Recoleta geocodificada: dato correcto) | [`fix-preride.png`](revision-ux/fix-preride.png), leyenda nueva visible |
+| Baja truncamientos | Conmutador de Explorar envuelve a 2 líneas en vez de truncar | en vivo: «Rutas y segmentos / Tu biblioteca y tus recorridos» completos |
+| Baja C30P | «C30P-XXXX-…» → «C30P-••••-••••» (el guion final se leía como formato) | en vivo: formato nuevo presente |
+| Baja badge Pro | Filas Pro del menú Personalización (Temas, Velocímetro, Minimapa) con «👑 Pro» cuando el plan es FREE | en vivo: 3 badges visibles ([`fix-config.png`](revision-ux/fix-config.png)) |
+| Baja botón detener | Botón de fin con etiqueta **FIN** y ancho mayor, frente a PAUSAR | [`fix-ride-fin.png`](revision-ux/fix-ride-fin.png): PAUSAR + FIN en el dock |
+| Baja banner | **Se mantiene** con su X de cierre: es un aviso regulatorio vigente (Plan Pedalea Seguro) y es descartable — decidido no tocar el contenido normativo | X verificada en v1.29.32 |
+
+**Sin cambios en fase 7 (cadena de pagos congelada):** ningún gate, webhook, licencia ni flujo de activación fue tocado; las suites fase7-comercial (23 OK) y pro-muro (14 OK) lo confirman en verde.

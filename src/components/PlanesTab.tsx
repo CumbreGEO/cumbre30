@@ -69,7 +69,9 @@ export function PlanesTab() {
               </p>
               <p className="mt-1">
                 <b className="text-foreground">2.</b> {t("plan.paso2")}
-                <span className="font-mono text-foreground/90">C30P-XXXX-…</span>
+                {/* Baja del informe UX (v1.29.33): el guion + puntos suspensivos
+                    se leían como parte del formato del código. Formato neutro. */}
+                <span className="font-mono text-foreground/90">C30P-••••-••••</span>
               </p>
               <p className="mt-1">
                 <b className="text-foreground">3.</b> {t("plan.paso3")}
