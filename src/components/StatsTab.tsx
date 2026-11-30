@@ -35,6 +35,8 @@ import { ProTag } from "@/components/ProUI";
 import { SubTabs } from "@/components/SubTabs";
 import { t, useLang } from "@/lib/i18n";
 import { MODALIDADES, filtrarPorModalidad, claveI18nModalidad, type FiltroModalidad } from "@/lib/modalidades";
+import { compararPeriodos, evolucionPorRuta, frecuenciaSemanal } from "@/lib/comparativas";
+import { recordsDe, recordsLista, type RecordPersonal } from "@/lib/records";
 
 function Kpi({ icon, label, value, unit }: { icon: React.ReactNode; label: string; value: string; unit?: string }) {
   return (
@@ -108,6 +110,16 @@ export function StatsTab({ onGoPro }: { onGoPro: () => void }) {
 
   // Rachas: tarjeta trasladada al Perfil → Desafíos y recompensas (v1.14.0).
 
+  // FASE 5: análisis comparativo y récords — todo LOCAL sobre el
+  // historial ya filtrado (gpsRides respeta el filtro de modalidad).
+  const comparacion = useMemo(() => compararPeriodos(gpsRides, 30), [gpsRides]);
+  const records = useMemo(() => recordsDe(gpsRides), [gpsRides]);
+  const evolucion = useMemo(() => evolucionPorRuta(gpsRides).slice(0, 3), [gpsRides]);
+  const frecuencia = useMemo(() => frecuenciaSemanal(gpsRides, 8), [gpsRides]);
+  const freqProm = frecuencia.length
+    ? Math.round((frecuencia.reduce((a, f) => a + f.viajes, 0) / frecuencia.length) * 10) / 10
+    : 0;
+
   return (
     <div className="flex flex-col gap-4">
       <SubTabs
@@ -157,6 +169,88 @@ export function StatsTab({ onGoPro }: { onGoPro: () => void }) {
 
           {/* Rachas de actividad se trasladó al Perfil → Desafíos y
               recompensas (v1.14.0), como apertura de esa sección. */}
+
+          {/* FASE 5: mes en marcha vs mes anterior (30 días móviles) */}
+          {comparacion.anterior.km > 0 && (
+            <Card className="border-border bg-card/80 p-4">
+              <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-widest text-muted-foreground">
+                <TrendingUp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                {t("cmp.mesVsAnterior")}
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-mono text-2xl font-bold tabular-nums text-foreground">
+                  {comparacion.actual.km.toFixed(1)}
+                </span>
+                <span className="text-xs text-muted-foreground">km</span>
+                <span
+                  className={`ml-auto rounded-full px-2 py-0.5 font-mono text-[12px] font-bold ${
+                    (comparacion.kmPct ?? 0) >= 0
+                      ? "bg-emerald-600/15 text-emerald-600 dark:text-emerald-400"
+                      : "bg-amber-600/15 text-amber-600 dark:text-amber-400"
+                  }`}
+                >
+                  {(comparacion.kmPct ?? 0) >= 0 ? "+" : ""}
+                  {(comparacion.kmPct ?? 0).toFixed(0)}%
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {t("cmp.detalle", Math.round(comparacion.anterior.km), comparacion.anterior.viajes, comparacion.actual.viajes)}
+              </p>
+            </Card>
+          )}
+
+          {/* FASE 5: récords personales (sin ranking competitivo) */}
+          {recordsLista(records).length > 0 && (
+            <Card className="border-amber-500/30 bg-amber-500/5 p-4">
+              <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-widest text-muted-foreground">
+                <Trophy className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                {t("rec.titulo")}
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5">
+                {recordsLista(records).map((r) => (
+                  <RecordFila key={r.clave} rec={r} />
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {/* FASE 5: evolución sobre la MISMA ruta (≥2 intentos) */}
+          {evolucion.length > 0 && (
+            <Card className="border-border bg-card/80 p-4">
+              <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-widest text-muted-foreground">
+                <Route className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                {t("cmp.tusRutas")}
+              </div>
+              <div className="mt-2 flex flex-col gap-1.5">
+                {evolucion.map((e) => (
+                  <div key={e.rutaId} className="flex items-center gap-2 text-[12.5px]">
+                    <span className="min-w-0 flex-1 truncate font-medium text-foreground">{e.nombre}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">×{e.intentos}</span>
+                    <span className="shrink-0 font-mono tabular-nums text-[11px] text-muted-foreground">
+                      {e.velocidadPrimera}→{e.velocidadUltima}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                        e.mejoraPct >= 0
+                          ? "bg-emerald-600/15 text-emerald-600 dark:text-emerald-400"
+                          : "bg-amber-600/15 text-amber-600 dark:text-amber-400"
+                      }`}
+                    >
+                      {e.mejoraPct >= 0 ? "+" : ""}
+                      {e.mejoraPct}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {/* FASE 5: frecuencia de actividad (promedio semanal) */}
+          {freqProm > 0 && (
+            <p className="-mt-1 text-center text-[11px] text-muted-foreground">
+              {t("cmp.frecuencia", freqProm)}
+            </p>
+          )}
 
           {/* Teaser del resumen mensual avanzado (Pro) */}
           {!pro.active && (
@@ -321,6 +415,30 @@ export function StatsTab({ onGoPro }: { onGoPro: () => void }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// FASE 5: fila de récord personal (icono por tipo + valor + fecha corta).
+function RecordFila({ rec }: { rec: RecordPersonal }) {
+  const etiquetas: Record<RecordPersonal["clave"], string> = {
+    distancia: "rec.distancia",
+    desnivel: "rec.desnivel",
+    duracion: "rec.duracion",
+    velLlano: "rec.velLlano",
+    vam: "rec.vam",
+  };
+  const formatos: Record<RecordPersonal["clave"], (v: number) => string> = {
+    distancia: (v) => `${v.toFixed(1)} km`,
+    desnivel: (v) => `+${Math.round(v)} m`,
+    duracion: (v) => formatClock(v),
+    velLlano: (v) => `${v.toFixed(1)} km/h`,
+    vam: (v) => `${Math.round(v)} m/h`,
+  };
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-[12px] text-muted-foreground">{t(etiquetas[rec.clave])}</span>
+      <span className="font-mono text-[12.5px] font-bold tabular-nums text-foreground">{formatos[rec.clave](rec.valor)}</span>
     </div>
   );
 }

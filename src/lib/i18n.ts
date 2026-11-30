@@ -1461,6 +1461,17 @@ const D: Record<string, E> = {
   // ---------- FASE 4: seguimiento de ruta proyectada ----------
   "navr.siguiendo": ["Siguiendo «{0}»", "Following «{0}»", "Seguindo «{0}»"],
   "navr.fueraRuta": ["Saliste de la ruta ≈ {0} m: vuelve al trazado", "Off route ≈ {0} m: get back on track", "Fora da rota ≈ {0} m: volte ao traçado"],
+  // ---------- FASE 5: comparativas y récords personales ----------
+  "cmp.mesVsAnterior": ["Últimos 30 días vs anteriores", "Last 30 days vs previous", "Últimos 30 dias vs anteriores"],
+  "cmp.detalle": ["Antes: {0} km en {1} viajes · ahora: {2} viajes", "Before: {0} km in {1} rides · now: {2} rides", "Antes: {0} km em {1} pedaladas · agora: {2} pedaladas"],
+  "cmp.tusRutas": ["Tu evolución en tus rutas", "Your progress on your routes", "Sua evolução nas suas rotas"],
+  "cmp.frecuencia": ["Frecuencia: {0} viajes por semana (últimas 8 semanas)", "Frequency: {0} rides per week (last 8 weeks)", "Frequência: {0} pedaladas por semana (últimas 8 semanas)"],
+  "rec.titulo": ["Récords personales", "Personal records", "Recordes pessoais"],
+  "rec.distancia": ["Mayor distancia", "Longest distance", "Maior distância"],
+  "rec.desnivel": ["Mayor desnivel", "Most elevation", "Maior desnível"],
+  "rec.duracion": ["Mayor duración", "Longest duration", "Maior duração"],
+  "rec.velLlano": ["Mejor media en llano", "Best flat average", "Melhor média no plano"],
+  "rec.vam": ["Mejor VAM", "Best VAM", "Melhor VAM"],
 
   // ---------- instrucciones de ruta (routing / routingService) ----------
   "ruta.partePor": ["Parte por {0}", "Start on {0}", "Comece por {0}"],
