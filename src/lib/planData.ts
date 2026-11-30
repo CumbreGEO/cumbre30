@@ -36,12 +36,28 @@
 //   · Buscador universal + marcadores personales (MapView,
 //     PRO_LOCK_COPY buscador/marcador).
 //   · Muro: filtros y novedades en rutas favoritas (ExplorarView
-//     onProLocked("muro") + novedadesMuro con isProActive).
+//     onProLocked("muro") + novedadesMuro con isProActive; las
+//     NOVEDADES además deciden en el SERVIDOR: /api/experiences/nuevas
+//     responde permitido:false con esProServer sin revelar datos).
 //   · Fotos por experiencia: FREE 1 · PRO 6 — decidido EN EL
 //     SERVIDOR con esProServer (tabla ProDelivery), no en cliente.
 //   · Export GPX: solo Pro (HistoryTab, lib/gpx).
 //   · Temas de color, velocímetro, tamaño y minimapa (ConfigTab
 //     proOnly).
+//   Fuerza de cada gate (auditoría 2026-11-30, fila a fila):
+//   SÓLIDOS server-side (no dependen del cliente): fotos (17) y
+//   novedades del muro (16b) con esProServer; activación de códigos
+//   con /api/licencia/validar (rate limit 10/min, secretos fuera del
+//   APK). GATES DE CLIENTE (UX sobre datos locales: buscador,
+//   GPX, stats mensual, segmentos oficiales, temas, desafíos/pines,
+//   constancias e historial): un usuario técnico puede evadirlos
+//   editando localStorage o forjando un código del secreto LEGADO
+//   (público por diseño de grandfathering); la exposición queda
+//   acotada a datos locales del propio usuario — es el trade-off
+//   aceptado de fase 7 y NO se corrige sin decisión del dueño.
+//   Nota de datos: compradores anteriores a ProDelivery pueden tener
+//   Pro en cliente (código legado) sin fila server → esProServer
+//   false; el dueño puede backfill con /api/pro/send-code (manual).
 //   Excepción multi-canal documentada (fase 7, decisión pendiente
 //   del dueño): la compra por Play Billing activa Pro en el cliente
 //   (playProOwned) pero NO crea fila en ProDelivery, así que los
