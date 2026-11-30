@@ -53,8 +53,11 @@
 //   constancias e historial): un usuario técnico puede evadirlos
 //   editando localStorage o forjando un código del secreto LEGADO
 //   (público por diseño de grandfathering); la exposición queda
-//   acotada a datos locales del propio usuario — es el trade-off
-//   aceptado de fase 7 y NO se corrige sin decisión del dueño.
+//   acotada a datos locales del propio usuario — DECISIÓN del dueño
+//   (2026-11-30, cierre fases 1-7): el trade-off se MANTIENE así,
+//   documentado y sin corregir; la fase 7 queda congelada y la
+//   cadena de pagos intacta (acta completa:
+//   download/acta-cierre-fases-1-7.md).
 //   Nota de datos (CERRADA por decisión del dueño, 2026-11-30):
 //   el backfill de compradores anteriores a ProDelivery se ejecutó
 //   y verificó en producción: las únicas 2 ventas de la historia
@@ -64,11 +67,13 @@
 //   Herramienta residual para el escenario hipotético (venta MP que
 //   jamás llegue a ProDelivery): scripts/backfill_pro_delivery.mjs
 //   (dry-run por defecto, entrega vía /api/pro/send-code).
-//   Excepción multi-canal documentada (fase 7, decisión pendiente
-//   del dueño): la compra por Play Billing activa Pro en el cliente
-//   (playProOwned) pero NO crea fila en ProDelivery, así que los
-//   beneficios resueltos server-side (fotos, distintivo del muro)
-//   no la ven hasta que exista verificación server de Play.
+//   Excepción multi-canal (fase 7): la compra por Play Billing
+//   activa Pro en el cliente (playProOwned) pero NO crea fila en
+//   ProDelivery, así que los beneficios resueltos server-side
+//   (fotos, distintivo del muro) no la ven. DECISIÓN del dueño
+//   (2026-11-30, cierre fases 1-7): la excepción queda ACEPTADA y
+//   documentada; la verificación server de Play NO se implementa
+//   en el alcance congelado (si se reabre, será una fase nueva).
 // i18n: los textos son CLAVES del diccionario (src/lib/i18n.ts,
 // grupos plan.* y p.*); PlanesTab y ProContextModal las pintan
 // con t(). Las claves NO se comparan en lógica.
