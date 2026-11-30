@@ -55,9 +55,15 @@
 //   (público por diseño de grandfathering); la exposición queda
 //   acotada a datos locales del propio usuario — es el trade-off
 //   aceptado de fase 7 y NO se corrige sin decisión del dueño.
-//   Nota de datos: compradores anteriores a ProDelivery pueden tener
-//   Pro en cliente (código legado) sin fila server → esProServer
-//   false; el dueño puede backfill con /api/pro/send-code (manual).
+//   Nota de datos (CERRADA por decisión del dueño, 2026-11-30):
+//   el backfill de compradores anteriores a ProDelivery se ejecutó
+//   y verificó en producción: las únicas 2 ventas de la historia
+//   (jhernansm93 y bharti.cartes, 6 y 7 nov, via=sync) YA tenían
+//   fila con esProServer=true (query idéntica de proLicenseServer);
+//   el dueño confirmó que NO hubo más ventas → cero objetivos.
+//   Herramienta residual para el escenario hipotético (venta MP que
+//   jamás llegue a ProDelivery): scripts/backfill_pro_delivery.mjs
+//   (dry-run por defecto, entrega vía /api/pro/send-code).
 //   Excepción multi-canal documentada (fase 7, decisión pendiente
 //   del dueño): la compra por Play Billing activa Pro en el cliente
 //   (playProOwned) pero NO crea fila en ProDelivery, así que los
