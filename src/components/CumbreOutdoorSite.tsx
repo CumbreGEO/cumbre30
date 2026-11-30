@@ -59,8 +59,11 @@ const CSS = `
 // Características verificadas de Cumbre30 (las mismas del catálogo /geo).
 const CUMBRE30_FEATURES = [
   "Registro de rides con GPS y mapas 100% offline",
-  "Alertas de voz, pitidos y vibración con el límite 30 km/h",
-  "Rutas y navegación en el Parque Metropolitano de Santiago",
+  "Modalidades de un toque: ruta, MTB, gravel, urbano y cicloturismo",
+  "Navegación giro a giro y ruta proyectada (GPX o catálogo)",
+  "Sensores Bluetooth: cardio, velocidad y cadencia",
+  "Detección de caídas y estadísticas de tu progreso",
+  "Parque Metropolitano: límite 30 km/h y credencial Pedalea Seguro (QR)",
   "Constancias de ride con QR verificable",
   "Plan Pro de pago único: sin suscripción ni publicidad",
 ];
@@ -155,7 +158,7 @@ export default function CumbreOutdoorSite() {
                   <span className="estado">Disponible · v{APP_VERSION}</span>
                 </h4>
                 <p style={{ color: "#42514b", fontSize: ".95rem", margin: "8px 0 0" }}>
-                  Ciclocomputador digital diseñado para acompañar tus recorridos en bicicleta.
+                  Ciclocomputador integral: registra, navega y analiza tus pedaleos en cualquier modalidad.
                 </p>
                 <ul className="dots">
                   {CUMBRE30_FEATURES.map((c) => (
