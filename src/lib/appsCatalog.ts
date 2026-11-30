@@ -59,9 +59,9 @@ export const APPS: AppCatalogo[] = [
     nombre: "Cumbre30",
     icono: "/icons/icon-512.png",
     disponible: true,
-    tagline: "Ciclocomputador de apoyo al ciclista: GPS, límite 30 km/h y alertas.",
+    tagline: "Ciclocomputador integral: GPS, navegación, sensores, seguridad y estadísticas para toda modalidad.",
     descripcionBreve:
-      "Cumbre30 es un ciclocomputador de apoyo al ciclista: registra tus pedaleos con GPS y te acompaña con avisos informativos del Parque Metropolitano de Santiago, como el límite de 30 km/h. Todo funciona sin señal: descarga la app y pedalea con GPS aunque no tengas datos móviles.",
+      "Cumbre30 es un ciclocomputador integral: registra tus pedaleos con GPS, te guía con navegación giro a giro, se conecta a tus sensores (cardio, velocidad y cadencia) y convierte tus rides en estadísticas. Elige tu modalidad — ruta, MTB, gravel, urbano o cicloturismo — y pedalea sin señal: todo funciona offline, incluidos los avisos informativos del Parque Metropolitano de Santiago, como el límite de 30 km/h.",
     imagenes: [
       { src: "/apps/cumbre30/01-ride.jpg", alt: "Pantalla Ride del ciclocomputador Cumbre30: velocidad, mapa en vivo, botón SOS y estadísticas del ride" },
       { src: "/apps/cumbre30/02-mapa.jpg", alt: "Mapa de Cumbre30 con búsqueda de direcciones y capas de rutas, senderos, accesos y puntos de interés" },
@@ -74,10 +74,15 @@ export const APPS: AppCatalogo[] = [
         titulo: "Funciones principales",
         cuerpo:
           "• Ciclocomputador completo: velocidad actual y máxima, distancia, tiempo, desnivel acumulado y mapa en tiempo real.\n" +
-          "• Límite 30 km/h con alertas de voz, pitidos y vibración dentro del parque.\n" +
-          "• Rutas y navegación hacia Plaza México, Pío Nono, Pedro de Valdivia, La Pirámide, Piscina Antilén, Jardín Japonés y más.\n" +
+          "• Modalidades de un toque: ruta, MTB, gravel, urbano o cicloturismo, con terreno declarable; el historial y las estadísticas se filtran por modalidad.\n" +
+          "• Navegación giro a giro hacia cualquier destino y ruta proyectada: sigue un GPX o una ruta del catálogo con % de avance y aviso si sales del trazado.\n" +
+          "• Búsqueda de ruta que considera tu modalidad en la ciudad: ciclovías (urbano), senderos (MTB) o calles tranquilas (cicloturismo).\n" +
+          "• Sensores Bluetooth: cardio (HRM), velocidad de rueda y cadencia de pedales (CSC), con reconexión automática.\n" +
+          "• Detección de caídas: si detecta un impacto fuerte te ofrece contactar emergencias, pedalees donde pedalees.\n" +
+          "• Estadísticas que muestran tu progreso: últimos 30 días contra el periodo anterior, récords personales y evolución en las rutas que repites.\n" +
           "• Búsqueda de direcciones: la ruta llega hasta el destino exacto (pin).\n" +
-          "• Rutas del catálogo con el acceso recomendado: desde el oriente sube por Costanera Sur · Puente Centenario (~9 km), el camino más directo al cerro.\n" +
+          "• Rutas del catálogo con el acceso recomendado al parque: desde el oriente sube por Costanera Sur · Puente Centenario (~9 km), el camino más directo al cerro.\n" +
+          "• Módulo Parquemet: límite 30 km/h con alertas de voz, pitidos y vibración dentro del parque, más zonas de riesgo, accesos y horarios.\n" +
           "• Desafíos por nivel (diarios, semanales y mensuales) con pines exclusivos para tu perfil.\n" +
           "• Perfil ciclista con arquetipo, 6 ejes y medidas de tus últimos 90 días: VAM, watts estimados, off-road y CO₂ evitado.\n" +
           "• Credencial digital de enrolamiento Parquemet con código QR.\n" +
@@ -93,7 +98,7 @@ export const APPS: AppCatalogo[] = [
       {
         titulo: "Permisos que usa y para qué",
         cuerpo:
-          "• Ubicación (precisa): se usa mientras pedaleas, con servicio en primer plano y notificación visible; no se usa en segundo plano.\n• Notificaciones: para la notificación del ride activo y avisos de la app.\n• Vibración: para las alertas cuando te acercas al límite de 30 km/h.\n• Evitar que el teléfono duerma: mantiene el registro del ride mientras lo usas.\n• Tus rides viven en tu teléfono; no se comparten con terceros.",
+          "• Ubicación (precisa): se usa mientras pedaleas, con servicio en primer plano y notificación visible; no se usa en segundo plano.\n• Notificaciones: para la notificación del ride activo y avisos de la app.\n• Vibración: para las alertas de la app, como el límite de 30 km/h del parque.\n• Evitar que el teléfono duerma: mantiene el registro del ride mientras lo usas.\n• Tus rides viven en tu teléfono; no se comparten con terceros.",
       },
       {
         titulo: "Por qué Cumbre30",
@@ -102,7 +107,7 @@ export const APPS: AppCatalogo[] = [
         cuerpo:
           "• 100% offline en el cerro: mapas, rutas, GPS y alertas funcionan sin datos móviles.\n" +
           "• Tus rides viven en tu teléfono: no se comparten con terceros y puedes descargarlos (GPX) o borrarlos cuando quieras.\n" +
-          "• Pensada junto al Parque Metropolitano: avisos de ingreso y cierre del parque, credencial Parquemet y teléfono de emergencias 1466 integrado.\n" +
+          "• El parque, como un módulo más: avisos de ingreso y cierre del Parque Metropolitano, credencial Parquemet y teléfono de emergencias 1466 integrado.\n" +
           "• Sin publicidad: nada que interrumpa tu pedaleo.\n" +
           "• Gratis para todo lo esencial, con Plan Pro opcional (temas de color y pantalla de ride personalizable).\n" +
           "• Actualizaciones constantes y soporte directo por correo.",

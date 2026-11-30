@@ -1,8 +1,8 @@
 {
   "id": "cumbre30",
-  "name": "Cumbre30 - Ciclocomputador de apoyo al ciclista",
+  "name": "Cumbre30 - Ciclocomputador integral",
   "short_name": "Cumbre30",
-  "description": "Ciclocomputador de apoyo al ciclista, con avisos informativos del Parque Metropolitano (límite 30 km/h), alertas de voz, zonas de riesgo, sensores Bluetooth y credencial de enrolamiento.",
+  "description": "Ciclocomputador integral: GPS, navegación giro a giro, sensores Bluetooth, detección de caídas y estadísticas para ruta, MTB, gravel, urbano y cicloturismo. Funciona offline, con avisos informativos del Parque Metropolitano (límite 30 km/h) y credencial de enrolamiento.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

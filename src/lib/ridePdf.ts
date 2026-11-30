@@ -195,7 +195,7 @@ export async function buildRidePdf(r: RideSummary, identity?: RideIdentity): Pro
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(210, 240, 228);
-  doc.text("Ciclocomputador de apoyo al ciclista", 40, 19);
+  doc.text("Ciclocomputador integral", 40, 19);
   doc.setFontSize(7.5);
   doc.setTextColor(190, 225, 208);
   doc.text("cumbregeo.cl", 190, 13.5, { align: "right" });

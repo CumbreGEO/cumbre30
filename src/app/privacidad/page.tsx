@@ -46,13 +46,13 @@ export default function PrivacidadPage() {
       <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Cumbre30</p>
       <h1 className="mt-1 text-2xl font-bold text-foreground">Política de Privacidad</h1>
       <p className="mt-2 text-sm text-justify text-muted-foreground">
-        Ciclocomputador de apoyo al ciclista, con avisos informativos del Parque Metropolitano de Santiago. Última
+        Ciclocomputador integral, con avisos informativos del Parque Metropolitano de Santiago. Última
         actualización: noviembre de 2026.
       </p>
 
       <Section title="Quién es responsable">
         <p>
-          Cumbre30 es una aplicación independiente de apoyo al ciclista. Para
+          Cumbre30 es una aplicación independiente: un ciclocomputador integral para el ciclista. Para
           cualquier consulta sobre tus datos escribe a{" "}
           <a href="mailto:contacto.cumbregeo@gmail.com" className="font-medium text-emerald-600 underline-offset-2 hover:underline dark:text-emerald-400">
             contacto.cumbregeo@gmail.com

@@ -35,7 +35,7 @@ function resetEmailHtml(code: string, minutos: number): string {
     </div>
     <p style="font-size:14px">Ingresa este código en la app junto a tu nueva contraseña (mínimo 8 caracteres).</p>
     <p style="font-size:12.5px;color:#5a5248;line-height:1.6">¿No fuiste tú? Ignora este correo: tu contraseña sigue igual y nadie más puede usar el código sin leer este mensaje.</p>
-    <p style="font-size:12.5px;color:#5a5248">- Cumbre GEO · App independiente de apoyo al ciclista</p>
+    <p style="font-size:12.5px;color:#5a5248">- Cumbre GEO · Ciclocomputador integral</p>
   </div>`;
 }
 

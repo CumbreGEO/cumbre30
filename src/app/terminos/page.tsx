@@ -78,7 +78,7 @@ export default function TerminosPage() {
 
       <Section title="Qué es Cumbre30 y qué no es">
         <p>
-          Cumbre30 es un ciclocomputador personal de apoyo al ciclista: registra tu ride con GPS, muestra tu
+          Cumbre30 es un ciclocomputador personal integral: registra tu ride con GPS, muestra tu
           velocidad y estadísticas, entrega avisos informativos y guarda tu credencial Pedalea Seguro. Puedes usarlo
           donde quieras pedalear; además incluye información referencial del Parque Metropolitano de Santiago, como
           el límite de 30 km/h, sus accesos y sus horarios.
