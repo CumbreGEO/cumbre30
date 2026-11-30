@@ -1,5 +1,10 @@
 import type { MetadataRoute } from "next";
 
+// Export estático (build del APK): Next 16 exige el marker force-static
+// en las rutas de metadata con `output: export`. La función es pura, así
+// que en la web (Vercel) el resultado es idéntico.
+export const dynamic = "force-static";
+
 // Sitemap del sitio público (v1.29.0): portada corporativa, línea
 // CumbreDocs y páginas legales de Cumbre30 que exige Play Store.
 // Las rutas de la app (/demo, /verificar, /compartir, /rides) no se

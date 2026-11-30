@@ -6,7 +6,7 @@
 // archivo + android/app/build.gradle (versionCode/versionName).
 // ============================================================
 
-export const APP_VERSION = "1.28.4";
-export const APP_VERSION_CODE = 95;
-export const APK_FILE_NAME = "cumbre30-v1.28.4-code95.apk";
+export const APP_VERSION = "1.29.33";
+export const APP_VERSION_CODE = 96;
+export const APK_FILE_NAME = "cumbre30-v1.29.33-code96.apk";
 export const APK_SIZE_MB = 53;
