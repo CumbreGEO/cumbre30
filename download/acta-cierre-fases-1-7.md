@@ -87,6 +87,24 @@ Estos ítems **no son deudas de la fase 7**; quedan como posibles fases futuras,
 2. Ejecución del escaneo completo de MP si algún día se sospecha una venta no entregada (`scripts/backfill_pro_delivery.mjs --escanear`).
 3. Modernización de los scripts de debug de `scripts/*.ts` de la era routing (44 errores de typecheck pre-existentes, fuera del alcance canónico de QA en `src/` y `tests/`).
 
+## 9. QA técnico: precondiciones resueltas (2026-11-30)
+
+De las 23 suites de QA, 21 quedaron completadas en el cierre. Las 2 restantes tenían **precondiciones de entorno, no fallas funcionales** — ambas quedaron resueltas el día del cierre:
+
+### 9.1 cultura — catálogo editorial sembrado y suite completa (47/47 OK)
+
+- Base QA local levantada con el postgres embebido (`scripts/qa-db-5433.mjs`, puerto 5433) + `db:push` del schema.
+- Catálogo sembrado con el flujo editorial propio: `semilla-cultura.mjs` (64 recursos **publicados** de la serie principal), `semilla-cultura-es.mjs` (10 fichas ES como **borradores**, en espera de revisión por oleadas) y `semilla-cultura-pt.mjs` (4 borradores PT).
+- Portadas enriquecidas con `ingesta-cultura.mjs --aplicar` (Open Library: 17 enriquecimientos, 9 fallos tolerados de proveedor externo).
+- Resultado: `bun tests/cultura.test.ts` → **exit 0, 47 comprobaciones OK** (catálogo persistido, filtros/idiomas, favoritos por usuario, i18n cu.*).
+
+### 9.2 catalogo-geo CT-G8 — objetivo p95 calibrado con medición de producción
+
+- Baseline co-ubicado (entorno QA canónico, base embebida): **p95 8.5–10.0 ms** para 10 mil rutas sintéticas — la calidad de la consulta (GIN + bbox + status) nunca fue el problema.
+- Medición en producción (`scripts/ctg8-produccion.ts`, con sesión temporal de un usuario QA existente, borrada al terminar): DB pura desde cliente externo ≈ **335 ms** (RTT de red; producción tiene 0 rutas, la query es trivial); endpoint real serverless p50 ≈ 351 ms / **p95 ≈ 795 ms** con cola de wake del auto-suspend de Neon; baseline sin DB ≈ 342 ms (función→base in-region rápida).
+- **Decisión**: los 150 ms siguen midiendo calidad de consulta y aplican a la corrida co-ubicada (15× de holgura). Las corridas contra base remota/serverless admiten un sobre de red explícito `C30_CTG8_RED_MS` (default **0** → comportamiento estricto intacto en el entorno QA canónico). Documentado en el header de `tests/catalogo-geo.test.ts`.
+- Nota operativa (sin acción en el alcance congelado): la cola p95 del endpoint real en producción viene del wake del auto-suspend de Neon; si algún día molesta a usuarios reales, la fase futura correspondiente decidirá entre compute siempre activo o ping programado.
+
 ---
 
-**Estado final: fases 1–7 cerradas.** El producto queda con su matriz comercial de 19 filas en producción, cadena de pagos intacta y verificada, entitlement server coherente (2 compradores, ambos reconocidos por `esProServer`) y el trade-off de gates locales registrado como decisión, no como pendiente.
+**Estado final: fases 1–7 cerradas.** El producto queda con su matriz comercial de 19 filas en producción, cadena de pagos intacta y verificada, entitlement server coherente (2 compradores, ambos reconocidos por `esProServer`), el trade-off de gates locales registrado como decisión, no como pendiente, y las 23 suites de QA sin precondiciones pendientes.

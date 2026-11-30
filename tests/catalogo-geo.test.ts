@@ -3,6 +3,17 @@
 // CT-G1..G8) contra la base REAL local (postgres embebido 5433).
 // Ejecutar: DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5433/cumbre30 \
 //   npx tsx tests/catalogo-geo.test.ts
+//
+// Calibración CT-G8 (decisión 2026-11-30, medida en producción):
+// los 150 ms miden la CALIDAD DE LA CONSULTA (índice GIN + bbox +
+// status) y aplican a la corrida co-ubicada (base embebida: p95
+// medido 10.0 ms). En corridas contra base REMOTA/serverless el
+// número queda dominado por el RTT de red (medido: ≈335 ms de DB
+// pura desde cliente externo; endpoint real p95 ≈795 ms con cola
+// de wake del auto-suspend de Neon), así que el límite admite un
+// sobre de red explícito: C30_CTG8_RED_MS (default 0 → 150 ms
+// estrictos, sin cambios para el entorno QA canónico).
+// Herramienta de medición: scripts/ctg8-produccion.ts.
 // ============================================================
 import assert from "node:assert/strict";
 import { PrismaClient } from "@prisma/client";
@@ -171,9 +182,15 @@ async function main(): Promise<void> {
   }
   tiempos.sort((a, b) => a - b);
   const p95 = tiempos[Math.floor(tiempos.length * 0.95) - 1] ?? tiempos[tiempos.length - 1];
-  assert.ok(p95 < 150, `p95 ${p95.toFixed(1)} ms debe ser < 150 ms`);
+  // Calibración CT-G8: 150 ms = calidad de consulta (co-ubicada). Corridas
+  // remotas suman su sobre de red medido vía C30_CTG8_RED_MS (default 0).
+  const sobreRedMs = Number(process.env.C30_CTG8_RED_MS ?? 0);
+  const limiteMs = 150 + sobreRedMs;
+  assert.ok(p95 < limiteMs, `p95 ${p95.toFixed(1)} ms debe ser < ${limiteMs} ms`);
   void totalPrevio;
-  ok(`CT-G8: 10 mil rutas sintéticas → p95 ${p95.toFixed(1)} ms (take 20, índice GIN + bbox + status)`);
+  ok(
+    `CT-G8: 10 mil rutas sintéticas → p95 ${p95.toFixed(1)} ms (take 20, índice GIN + bbox + status; límite ${limiteMs} ms${sobreRedMs ? ` = 150 + sobre de red ${sobreRedMs} ms` : " co-ubicado"})`,
+  );
 
   // ---------- limpieza ----------
   await dbPrueba.user.delete({ where: { id: ciclista.id } });
