@@ -243,7 +243,7 @@ export default function NativeMapCanvas(props: Props) {
     props.accuracyM,
   ]);
 
-  // ---- cámara nav: pin FIJO abajo y al centro (padding incluye la ventana) ----
+  // ---- cámara nav: pin al centro del hueco (cámara idéntica a la web) ----
   useEffect(() => {
     if (!ready || mode !== "nav" || !props.position) return;
     const r = rectRef.current;
@@ -264,17 +264,14 @@ export default function NativeMapCanvas(props: Props) {
     // la brújula (aguja) apunta hacia donde queda el norte en pantalla
     onBearingRef.current?.(bearing);
 
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const anchorBottom = Math.round(r.h * cam.anchorBottomFrac);
-    const padTop = Math.max(0, Math.round(r.h) - anchorBottom * 2);
-    const padding = {
-      top: Math.round(r.y) + padTop,
-      left: Math.round(r.x),
-      right: Math.max(0, Math.round(vw - (r.x + r.w))),
-      bottom: Math.max(0, Math.round(vh - (r.y + r.h))),
-    };
-
+    // v1.29.38 (bug «minimapa negro al voltear en rumbo»): sin padding de
+    // cámara — la vista nativa ahora ES el hueco (setRect la dimensiona) y
+    // el renderer trataba el viewport con padding como su zona de dibujo,
+    // rotando con la cámara: al girar, el hueco quedaba fuera salvo una
+    // cuña. Sin padding la cobertura estándar expande al rotar, igual que
+    // el minimapa web (que nunca tuvo el bug: su <div> es el hueco). El
+    // pin queda al centro del contenedor como en la web (el anclaje
+    // «abajo» v1.13.3 dependía del padding).
     const animated = firstFixRef.current;
     firstFixRef.current = true;
     NativeMap.setCamera({
@@ -284,7 +281,6 @@ export default function NativeMapCanvas(props: Props) {
       zoom: cam.zoom,
       pitch: NAV_PITCH,
       bearing,
-      padding,
       animated,
       duration: 680,
     }).catch(() => {});
@@ -297,14 +293,9 @@ export default function NativeMapCanvas(props: Props) {
     if (!r || r.w < 8 || r.h < 8) return;
     const target = props.locateTarget ?? (props.position && !userMovedRef.current ? props.position : null);
     if (!target) return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const padding = {
-      top: Math.round(r.y),
-      left: Math.round(r.x),
-      right: Math.max(0, Math.round(vw - (r.x + r.w))),
-      bottom: Math.max(0, Math.round(vh - (r.y + r.h))),
-    };
+    // v1.29.38: sin padding de cámara (la vista ES el hueco, ver el efecto
+    // nav) — la cobertura de tiles rota sin huecos y el foco es el centro
+    // del contenedor, como en el mapa web.
     // primer encuadre sin animación (evita el vuelo desde el origen del mundo)
     const animated = firstFixRef.current;
     firstFixRef.current = true;
@@ -315,7 +306,6 @@ export default function NativeMapCanvas(props: Props) {
       zoom: 14.5,
       pitch: 0,
       bearing: 0,
-      padding,
       animated,
       duration: 600,
     }).catch(() => {});

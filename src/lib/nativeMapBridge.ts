@@ -28,7 +28,9 @@ export interface NativeMapPluginInterface {
     zoom: number;
     pitch: number;
     bearing: number;
-    padding: { top: number; left: number; right: number; bottom: number };
+    /** v1.29.38: deprecated en la app — no enviar (la vista nativa ES el
+     *  hueco y el padding de cámara rompía la cobertura de tiles al rotar). */
+    padding?: { top: number; left: number; right: number; bottom: number };
     animated: boolean;
     duration?: number;
   }): Promise<void>;

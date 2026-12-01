@@ -136,8 +136,6 @@ export type NavCameraParams = {
   center: LatLng;
   zoom: number;
   bearing: number;
-  /** Distancia del borde INFERIOR del lienzo al ancla del pin, en fracción del alto. */
-  anchorBottomFrac: number;
 };
 
 export const ARRIVAL_M_NAV = 150;
@@ -168,6 +166,5 @@ export function navCamera(opts: {
     center: position,
     zoom: onRoute && remainingM < ARRIVAL_M_NAV ? ARRIVAL_ZOOM : NAV_ZOOM,
     bearing,
-    anchorBottomFrac: onRoute ? 0.3 : 0.34,
   };
 }

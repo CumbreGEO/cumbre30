@@ -31,6 +31,7 @@ import android.util.Base64
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -94,7 +95,11 @@ private class MapEntry(
     var ready: Boolean = false,
     var gestures: Boolean = true,
     var stage: Int = 0
-)
+) {
+    /** Último rect aplicado a la vista (px content view); evita re-layouts
+     *  repetidos del refresco periódico de setRect. */
+    var rect: RectF? = null
+}
 
 @CapacitorPlugin(name = "NativeMap")
 class NativeMapPlugin : Plugin() {
@@ -149,9 +154,11 @@ class NativeMapPlugin : Plugin() {
                 forwardingHole = if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) null else hole
                 val entry = maps.values.firstOrNull { it.gestures && it.ready } ?: return@setOnTouchListener true
                 val copy = MotionEvent.obtain(ev)
-                // el MapView llena el content view: sus coords locales == coords
-                // del content view → solo sumamos el offset del WebView
-                copy.offsetLocation(webOffsetX, webOffsetY)
+                // v1.29.38: la vista del mapa ocupa SOLO el hueco (ver
+                // setRect) — sus coords locales son las del content view
+                // menos el origen de la ventana (hole.x/y ya incluyen el
+                // offset del WebView).
+                copy.offsetLocation(webOffsetX - hole.x, webOffsetY - hole.y)
                 entry.mapView.dispatchTouchEvent(copy)
                 copy.recycle()
                 true
@@ -339,6 +346,26 @@ class NativeMapPlugin : Plugin() {
             val bd = backdrop ?: return@runOnUiThread
             val hole = if (w < 8f || h < 8f) null else Hole(x + webOffsetX, y + webOffsetY, w, h, radius)
             bd.refresh(id, hole)
+            // v1.29.38 (bug «minimapa negro al voltear en rumbo», vídeo del
+            // cliente): la vista era PANTALLA COMPLETA y el hueco se recortaba
+            // con padding de cámara — el renderer trata el viewport con padding
+            // como su zona de dibujo y la rota con la cámara, así que al girar
+            // el bearing el hueco quedaba fuera de esa zona salvo una cuña
+            // (molinete negro). Ahora la vista se dimensiona AL HUECO exacto y
+            // ya no se usa padding: la cobertura estándar de tiles (sin padding)
+            // expande al rotar, igual que el minimapa web (que nunca tuvo el
+            // bug porque su <div> ES el hueco).
+            maps[id]?.let { e ->
+                val r = hole?.rect()
+                if (hole != null && e.rect != r) {
+                    val mv = e.mapView
+                    mv.layoutParams = FrameLayout.LayoutParams(Math.round(w), Math.round(h))
+                    mv.translationX = hole.x
+                    mv.translationY = hole.y
+                    mv.requestLayout()
+                    e.rect = r
+                }
+            }
             call.resolve()
         }
     }
