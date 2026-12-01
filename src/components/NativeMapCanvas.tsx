@@ -13,7 +13,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { isNativeMapPlatform, NativeMap } from "@/lib/nativeMapBridge";
-import { accuracyFeature, nativeStyle, staticSources, trackFeature, type NativeMapMode } from "@/lib/nativeStyle";
+import { accuracyFeature, buildNativeStyle, staticSources, trackFeature, type NativeMapMode } from "@/lib/nativeStyle";
+import { useTemaMapa } from "@/hooks/useTemaMapa";
 import { EMPTY_FC, buildFullRouteFeatures, buildRouteFeatures, navCamera, pointFeat, toFc, NAV_PITCH } from "@/lib/navCanvasLogic";
 import { nativeMapImages, puckIconFor } from "@/lib/nativeMapImages";
 import type { IncidentItem } from "@/hooks/useIncidentFeed";
@@ -56,6 +57,8 @@ type Props = {
 
 export default function NativeMapCanvas(props: Props) {
   const { id, mode } = props;
+  // v1.29.35: el tema elige la base del estilo nativo (Positron/Dark).
+  const dark = useTemaMapa();
   const boxRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const readyRef = useRef(false);
@@ -83,16 +86,22 @@ export default function NativeMapCanvas(props: Props) {
     let alive = true;
     const handles: Promise<unknown>[] = [];
 
-    NativeMap.create({
-      id,
-      styleJson: JSON.stringify(nativeStyle(mode)),
-      images: nativeMapImages(),
-      gestures: mode === "flat",
-      center: PARK_CENTER,
-      zoom: mode === "flat" ? 14 : 13.5,
-      pitch: 0,
-      bearing: 0,
-    }).catch(() => {});
+    // v1.29.35: el estilo se compone async (base remota Positron/Dark
+    // con caché; fallback ráster OSM France) y el mapa se crea cuando
+    // llega. Si el componente se desmontó mientras tanto, no se crea.
+    void buildNativeStyle(mode, dark).then((style) => {
+      if (!alive) return;
+      NativeMap.create({
+        id,
+        styleJson: JSON.stringify(style),
+        images: nativeMapImages(),
+        gestures: mode === "flat",
+        center: PARK_CENTER,
+        zoom: mode === "flat" ? 14 : 13.5,
+        pitch: 0,
+        bearing: 0,
+      }).catch(() => {});
+    });
 
     handles.push(
       NativeMap.addListener("mapready", (d) => {
@@ -131,7 +140,7 @@ export default function NativeMapCanvas(props: Props) {
         (h as Promise<{ remove: () => void }>).then((hh) => hh.remove()).catch(() => {});
       NativeMap.destroy({ id }).catch(() => {});
     };
-  }, [id, mode]);
+  }, [id, mode, dark]);
 
   // ---- ventana del mapa: rect del contenedor (scroll/resize) ----
   useEffect(() => {

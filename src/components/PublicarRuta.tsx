@@ -20,6 +20,8 @@ import { publicarRuta } from "@/lib/rutasApi";
 import { borradores } from "@/lib/rutasBorrador";
 import { rutasStore, type RutaV2 } from "@/lib/rutasStore";
 import { t, useLang } from "@/lib/i18n";
+import { cartoTileUrl, CARTO_SUBDOMAINS, CARTO_ATTR, conectaFailoverTiles } from "@/lib/baseMap";
+import { useTemaMapa } from "@/hooks/useTemaMapa";
 
 type BboxMapa = { n: number; s: number; e: number; o: number };
 
@@ -44,6 +46,10 @@ export default function PublicarRuta({
   const [resultado, setResultado] = useState<string | null>(null);
   const mapaRef = useRef<HTMLDivElement | null>(null);
   const leafletRef = useRef<L.Map | null>(null);
+  // v1.29.35: preview con la misma base de la app (Positron/Dark).
+  const dark = useTemaMapa();
+  const baseLayerRef = useRef<L.TileLayer | null>(null);
+  const prevDarkRef = useRef(dark);
   const prot = useMemo(() => {
     if (!ruta) return null;
     try {
@@ -52,6 +58,13 @@ export default function PublicarRuta({
       return null;
     }
   }, [ruta]);
+
+  // Cambio de tema con el preview abierto: la base gira en caliente.
+  useEffect(() => {
+    if (prevDarkRef.current === dark) return;
+    prevDarkRef.current = dark;
+    baseLayerRef.current?.setUrl(cartoTileUrl(dark));
+  }, [dark]);
 
   // Mapa de vista previa: instancia propia (el overlay vive en un
   // portal a body, fuera del mapa grande). Un único efecto crea el
@@ -62,8 +75,17 @@ export default function PublicarRuta({
     const el = mapaRef.current;
     if (!el) return;
     if (!leafletRef.current) {
-      leafletRef.current = L.map(el, { zoomControl: false, attributionControl: false });
-      L.tileLayer("https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(leafletRef.current);
+      // v1.29.35: base Positron/Dark ráster CARTO (la misma de la app).
+      // attributionControl activo: este mapa suelto no tiene chip fijo
+      // externo, y CARTO exige crédito OSM+CARTO en pantalla.
+      leafletRef.current = L.map(el, { zoomControl: false, attributionControl: true });
+      const base = L.tileLayer(cartoTileUrl(dark), {
+        maxZoom: 19,
+        subdomains: CARTO_SUBDOMAINS,
+        attribution: CARTO_ATTR,
+      }).addTo(leafletRef.current);
+      conectaFailoverTiles(base);
+      baseLayerRef.current = base;
     }
     const m = leafletRef.current;
     const grupo = L.featureGroup();

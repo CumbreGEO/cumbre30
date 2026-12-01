@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>QA v1.29.35 - Positron (dia) vs Dark (noche)</title>
+<link href="/node_modules/maplibre-gl/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+  body { margin: 0; font-family: sans-serif; background: #111; }
+  #wrap { display: flex; height: 100vh; }
+  .col { flex: 1; position: relative; }
+  .col h2 { position: absolute; top: 8px; left: 8px; z-index: 9; margin: 0;
+    background: rgba(0,0,0,.65); color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 14px; }
+  .map { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="col"><h2>DÍA — Positron (OpenFreeMap)</h2><div id="m1" class="map"></div></div>
+  <div class="col"><h2>NOCHE — Dark (OpenFreeMap)</h2><div id="m2" class="map"></div></div>
+</div>
+<script type="module">
+  import * as maplibregl from "/node_modules/maplibre-gl/dist/maplibre-gl.mjs";
+  // Providencia, Santiago (como la referencia del cliente)
+  const CENTER = [-70.611, -33.417];
+  let listas = 0;
+  function lista() { listas++; if (listas === 2) window.__READY = true; }
+  const opt = { center: CENTER, zoom: 14.2, attributionControl: { compact: false } };
+  const m1 = new maplibregl.Map({ container: "m1", style: "https://tiles.openfreemap.org/styles/positron", ...opt });
+  const m2 = new maplibregl.Map({ container: "m2", style: "https://tiles.openfreemap.org/styles/dark", ...opt });
+  m1.on("load", lista); m2.on("load", lista);
+  m1.on("error", (e) => { (window.__ERR1 = window.__ERR1 || []).push(String(e && e.error && e.error.message || e)); });
+  m2.on("error", (e) => { (window.__ERR2 = window.__ERR2 || []).push(String(e && e.error && e.error.message || e)); });
+</script>
+</body>
+</html>

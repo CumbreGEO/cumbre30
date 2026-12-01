@@ -36,6 +36,8 @@
 // ============================================================
 
 import { useEffect, useMemo, useRef } from "react";
+import { cartoTileUrl, CARTO_SUBDOMAINS, CARTO_ATTR, OSM_FRANCE_URL } from "@/lib/baseMap";
+import { useTemaMapa } from "@/hooks/useTemaMapa";
 import "leaflet/dist/leaflet.css";
 import {
   Circle,
@@ -205,6 +207,13 @@ export default function LeafletNav({
   camMode,
   onBearing,
 }: Props) {
+  // v1.29.35 (pedido del cliente): base Positron de día / Dark de noche
+  // — ráster CARTO, el mismo diseño del minimapa web y del mapa grande.
+  // Failover: OSM France (v1.12.14b) si CARTO falla.
+  const dark = useTemaMapa();
+  const baseLayerRef = useRef<L.TileLayer | null>(null);
+  const tileErrRef = useRef(0);
+  const failoverRef = useRef(false);
   const center = position ?? { lat: -33.408, lon: -70.636 };
   // Cámara Waze compartida (hook v1.12.10): rumbo bloqueado mientras hay
   // navegación O rumbo GPS conocido - la ruta se ve recta y el pin queda
@@ -280,11 +289,22 @@ export default function LeafletNav({
           style={{ background: "#09090b" }}
         >
           <TileLayer
-            // Base ráster estándar OSM France (v1.12.14): fallback
-            // Leaflet del minimapa, coherente con el mapa grande.
-            url="https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png"
-            subdomains="abc"
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>'
+            ref={baseLayerRef}
+            // v1.29.35: Positron de día / Dark de noche (ráster CARTO).
+            eventHandlers={{
+              tileerror: () => {
+                const layer = baseLayerRef.current;
+                if (!layer) return;
+                tileErrRef.current += 1;
+                if (!failoverRef.current && tileErrRef.current >= 8) {
+                  failoverRef.current = true;
+                  layer.setUrl(OSM_FRANCE_URL);
+                }
+              },
+            }}
+            url={cartoTileUrl(dark)}
+            subdomains={CARTO_SUBDOMAINS}
+            attribution={CARTO_ATTR}
             maxZoom={19}
           />
 
@@ -379,6 +399,16 @@ export default function LeafletNav({
           OpenStreetMap
         </a>{" "}
         contributors ·{" "}
+        <a
+          href="https://carto.com/attributions"
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+          style={{ pointerEvents: "auto" }}
+        >
+          CARTO
+        </a>{" "}
+        ·{" "}
         <a
           href="https://opendatacommons.org/licenses/odbl/1-0/"
           target="_blank"

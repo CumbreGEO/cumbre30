@@ -36,6 +36,8 @@ import { MINIMAP_ACCESOS } from "@/lib/mapLayers";
 import { DEFAULT_PIN, PINS, type PinId } from "@/lib/pins";
 import { INCIDENT_BY_ID } from "@/lib/incidents";
 import { circlePolygon, navStyle, OSM_ORG_FALLBACK_TILES } from "@/lib/navStyle";
+import { fetchCachedStyle, ofmStyleUrl } from "@/lib/baseMap";
+import { useTemaMapa } from "@/hooks/useTemaMapa";
 import { haversineM, routeProgress, streetAt, streetOfStep } from "@/lib/routing";
 import { bearingOf, buildRouteFeatures, lineFeat, polyFeat, toFc, NAV_PITCH } from "@/lib/navCanvasLogic";
 import { cn } from "@/lib/utils";
@@ -259,6 +261,17 @@ function NavCanvas(props: NavCanvasProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
+  // v1.29.35 (pedido del cliente): base Positron de día / Dark de
+  // noche — OpenFreeMap vectorial con caché; ráster OSM France como
+  // respaldo por failover. styleEpoch fuerza re-aplicar track/ruta
+  // tras cada recarga de estilo (setStyle borra fuentes y capas).
+  const dark = useTemaMapa();
+  const [styleEpoch, setStyleEpoch] = useState(0);
+  const installRef = useRef<((m: MlMap) => void) | null>(null);
+  const aplicaEstiloRef = useRef<((estilo: string | maplibregl.StyleSpecification) => void) | null>(null);
+  const basePhaseRef = useRef<"remote" | "raster">("raster");
+  const baseErrRef = useRef(0);
+  const lastDarkRef = useRef(dark);
   const firstFixRef = useRef(false);
   const onBearingRef = useRef(props.onBearing);
   useEffect(() => {
@@ -288,11 +301,16 @@ function NavCanvas(props: NavCanvasProps) {
   }, [props.onRoute, props.route, props.position]);
 
   // ---- init ----
+  // v1.29.35: arranca con el ráster OSM France (instantáneo y
+  // offline-seguro) e inmediatamente aplica la base vectorial
+  // Positron/Dark vía setStyle; el mapa NUNCA queda en blanco: si
+  // OpenFreeMap falla, el handler de error baja al ráster de siempre.
   useEffect(() => {
     if (!boxRef.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: boxRef.current,
-      // Base ráster estándar OSM (v1.12.14b): la misma del mapa grande.
+      // Respaldo ráster OSM France (v1.12.14b): la base vectorial
+      // Positron/Dark llega por setStyle unas centésimas después.
       style: navStyle(),
       center: PARK_CENTER,
       zoom: 13.5,
@@ -313,8 +331,10 @@ function NavCanvas(props: NavCanvasProps) {
     });
     mapRef.current = map;
 
-    // Fuentes/capas de la app sobre el estilo base (primer "load").
+    // Fuentes/capas de la app sobre el estilo ACTIVO (primer "load" y
+    // también tras cada setStyle): el guard getSource evita doble suma.
     const installAppLayers = (m: MlMap) => {
+      if (m.getSource("park")) return; // ya instaladas en este estilo
       m.addImage("c30-chev", makeChevronImage());
 
       // asa de depuración/E2E (no interfiere en producción)
@@ -394,33 +414,65 @@ function NavCanvas(props: NavCanvasProps) {
 
       setReady(true);
     };
+    installRef.current = installAppLayers;
 
-    // --- fallback de base (v1.3.2, actualizado v1.12.14b): la base es
-    // el ráster estándar OSM France (la misma del mapa grande); si
-    // falla repetidamente (caída), cambiamos a tile.openstreetmap.org -
-    // prioriza funcionamiento: peor es quedarse sin mapa. setTiles es
-    // in-place: las capas de la app ya instaladas no se pierden. Los
-    // errores de las fuentes propias (park/risk/...) no cuentan: son
-    // de datos, no de base.
+    // --- cambios de estilo + reinstalación ---
+    // setStyle borra fuentes/capas/imágenes propias: al terminar cada
+    // recarga (Positron↔Dark o failover) se reinstalan y se re-aplican
+    // los datos vivos (styleEpoch). Listener PERSISTENTE de styledata
+    // porque el estilo del constructor también lo dispara.
+    let cambioPendiente = false;
+    map.on("styledata", () => {
+      if (!cambioPendiente || !map.isStyleLoaded()) return;
+      cambioPendiente = false;
+      installAppLayers(map);
+      setStyleEpoch((e) => e + 1);
+    });
+    const aplicaEstilo = (estilo: string | maplibregl.StyleSpecification) => {
+      cambioPendiente = true;
+      map.setStyle(estilo);
+    };
+    aplicaEstiloRef.current = aplicaEstilo;
+
+    // --- fallback de base (v1.3.2 → v1.29.35): la base es vectorial
+    // OpenFreeMap (Positron/Dark); si falla repetidamente (caída), baja
+    // al ráster OSM France y, si ese también falla, a
+    // tile.openstreetmap.org - prioriza funcionamiento: peor es
+    // quedarse sin mapa. setTiles es in-place: las capas de la app ya
+    // instaladas no se pierden. Los errores de las fuentes propias
+    // (park/risk/...) no cuentan: son de datos, no de base.
     const APP_SOURCES = new Set(["park", "risk", "gates", "track", "route-remaining", "route-traveled"]);
-    let baseTileErr = 0;
     map.on("error", (e) => {
-      if (baseTileErr < 0) return; // ya cambiamos; no insistir
+      if (baseErrRef.current < 0) return; // raster final: no insistir
       const ev = e as unknown as { sourceId?: string; error?: { message?: string } };
       if (ev.sourceId && APP_SOURCES.has(ev.sourceId)) return;
       const msg = ev.error?.message ?? "";
-      if (!ev.sourceId && !/tile|base|fetch|status|ajax/i.test(msg)) return;
-      baseTileErr++;
-      if (baseTileErr >= 5) {
-        const src = map.getSource("base") as maplibregl.RasterTileSource | undefined;
-        if (src && typeof src.setTiles === "function") {
-          src.setTiles(OSM_ORG_FALLBACK_TILES);
-          baseTileErr = -1; // un solo cambio por sesión
+      if (!ev.sourceId && !/tile|base|fetch|status|ajax|glyph/i.test(msg)) return;
+      baseErrRef.current += 1;
+      if (baseErrRef.current >= 5) {
+        if (basePhaseRef.current === "remote") {
+          // OpenFreeMap caído → ráster OSM France (v1.12.14b) + reinstala.
+          basePhaseRef.current = "raster";
+          baseErrRef.current = 0;
+          aplicaEstilo(navStyle());
+        } else {
+          const src = map.getSource("base") as maplibregl.RasterTileSource | undefined;
+          if (src && typeof src.setTiles === "function") {
+            src.setTiles(OSM_ORG_FALLBACK_TILES);
+            baseErrRef.current = -1; // un solo cambio por sesión
+          } else {
+            baseErrRef.current = 0;
+          }
         }
       }
     });
 
     map.on("load", () => installAppLayers(map));
+
+    // Base vectorial (v1.29.35): Positron de día / Dark de noche.
+    basePhaseRef.current = "remote";
+    baseErrRef.current = 0;
+    aplicaEstilo(ofmStyleUrl(dark));
 
     const ro = new ResizeObserver(() => map.resize());
     ro.observe(boxRef.current);
@@ -431,6 +483,17 @@ function NavCanvas(props: NavCanvasProps) {
       mapRef.current = null;
     };
   }, []);
+
+  // ---- tema: Positron de día, Dark de noche (v1.29.35) ----
+  useEffect(() => {
+    if (lastDarkRef.current === dark) return;
+    lastDarkRef.current = dark;
+    const aplica = aplicaEstiloRef.current;
+    if (!mapRef.current || !aplica) return;
+    baseErrRef.current = 0; // base nueva = presupuesto fresco
+    if (basePhaseRef.current !== "remote") return; // en failover ráster no cambia
+    aplica(ofmStyleUrl(dark));
+  }, [dark]);
 
   // ---- marcadores DOM ----
   const puckRef = useRef<maplibregl.Marker | null>(null);
@@ -541,7 +604,7 @@ function NavCanvas(props: NavCanvasProps) {
 
     (map.getSource("route-remaining") as maplibregl.GeoJSONSource | undefined)?.setData(feats.remaining);
     (map.getSource("route-traveled") as maplibregl.GeoJSONSource | undefined)?.setData(feats.traveled);
-  }, [ready, props.onRoute, props.route, props.nearestIdx, props.position, props.track]);
+  }, [ready, styleEpoch, props.onRoute, props.route, props.nearestIdx, props.position, props.track]);
 
   // ---- cámara: pin FIJO abajo y al centro, estilo Waze ----
   useEffect(() => {

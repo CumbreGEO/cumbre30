@@ -1,6 +1,7 @@
 // ============================================================
-// Estilo COMPLETO para el mapa nativo (MapLibre Native): el mismo
-// estilo oscuro Waze del minimapa web + las fuentes/capas overlay
+// Estilo COMPLETO para el mapa nativo (MapLibre Native): la base
+// (v1.29.35: Positron de día / Dark de noche, remota con caché;
+// fallback ráster OSM France) + las fuentes/capas overlay
 // (parque, riesgo, porteras, recorrido, ruta, flechas, incidencias,
 // bandera y pin). Va entero como JSON al plugin: el lado nativo solo
 // actualiza datos de fuentes y cámara.
@@ -8,6 +9,7 @@
 
 import type { DataDrivenPropertyValueSpecification, ExpressionSpecification, LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { circlePolygon, navStyle } from "@/lib/navStyle";
+import { fetchCachedStyle } from "@/lib/baseMap";
 import { GATES, PARK_POLYGON, RISK_ZONES, type LatLng } from "@/lib/park";
 import { EMPTY_FC, lineFeat, polyFeat, toFc } from "@/lib/navCanvasLogic";
 
@@ -37,11 +39,27 @@ export function staticSources() {
 }
 
 /**
- * Estilo nativo completo. mode "nav" = minimapa de navegación 3D;
+ * Estilo nativo completo con base RÁSTER de respaldo (v1.12.14b).
+ * mode "nav" = minimapa de navegación 3D;
  * "flat" = mapa grande plano (agrega círculo de precisión y ciclovías).
  */
 export function nativeStyle(mode: NativeMapMode): StyleSpecification {
-  const base = navStyle();
+  return composeNativeStyle(navStyle(), mode);
+}
+
+/**
+ * v1.29.35 (pedido del cliente): estilo nativo con base REMOTA
+ * Positron (día) / Dark (noche) — OpenFreeMap con caché en
+ * localStorage. Sin red y sin caché cae al ráster OSM France.
+ * El JSON compuesto viaja entero al plugin como siempre.
+ */
+export async function buildNativeStyle(mode: NativeMapMode, dark: boolean): Promise<StyleSpecification> {
+  const base = (await fetchCachedStyle(dark)) ?? navStyle();
+  return composeNativeStyle(base, mode);
+}
+
+/** Compone el estilo del plugin: base elegida + capas de la app. */
+function composeNativeStyle(base: StyleSpecification, mode: NativeMapMode): StyleSpecification {
   const sources: StyleSpecification["sources"] = {
     ...base.sources,
     park: { type: "geojson", data: EMPTY_FC },

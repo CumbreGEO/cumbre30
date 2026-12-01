@@ -47,6 +47,8 @@ import {
 import { PINS, DEFAULT_PIN } from "@/lib/pins";
 import { INCIDENT_BY_ID, INCIDENT_TYPES, compartirReporte, type IncidentTypeId } from "@/lib/incidents";
 import { pointInPolygon } from "@/lib/geo";
+import { cartoTileUrl, CARTO_SUBDOMAINS, CARTO_ATTR, OSM_FRANCE_URL } from "@/lib/baseMap";
+import { useTemaMapa } from "@/hooks/useTemaMapa";
 import { incidentIcon, userPinIcon, flagIcon, markIcon, poiIcon, banderaInicioIcon } from "@/lib/mapIcons";
 import { groupSegments, loadNetwork, type NavRoute, type Network } from "@/lib/routing";
 import { useIncidentFeed, addIncident, removeIncident, saveLocalIncidents, loadLocalIncidents, voteIncident, incidentVoteOf, type IncidentItem } from "@/hooks/useIncidentFeed";
@@ -1104,10 +1106,15 @@ function IncidentSheet({
 
 export default function MapView({ track, position, accuracyM, heading, userPin, route, dest, navLoading, navNote, onSetDest, onProLocked, orden }: Props) {
   const lang = useLang(); // re-render al cambiar el idioma
-  // Mapa SIEMPRE claro (pedido del cliente): los tiles OSM se muestran
-  // blancos tipo Google Maps aunque el resto de la app esté en tema
-  // oscuro. El filtro nocturno (clase map-dark, invert+hue-rotate en
-  // globals.css) se retiró en v1.14.3.
+  // v1.29.35 (pedido del cliente): el mapa ya NO es «siempre claro» —
+  // ahora sigue el tema: Positron de día, Dark de noche (ráster CARTO,
+  // mismo diseño del minimapa web y del APK). Esto REEMPLAZA la decisión
+  // de v1.14.3 (tiles blancos fijos; el filtro nocturno map-dark de
+  // globals.css ya estaba retirado).
+  const dark = useTemaMapa();
+  const baseLayerRef = useRef<L.TileLayer | null>(null);
+  const tileErrRef = useRef(0);
+  const failoverRef = useRef(false);
   const [net, setNet] = useState<Network | null>(null);
   const incidents = useIncidentFeed();
   const [reportMode, setReportMode] = useState(false);
@@ -1640,6 +1647,10 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
               OpenStreetMap
             </a>{" "}
             contributors ·{" "}
+            <a href="https://carto.com/attributions" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>
+              CARTO
+            </a>{" "}
+            ·{" "}
             <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>
               ODbL
             </a>
@@ -1768,12 +1779,25 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
           attributionControl={false}
         >
           <TileLayer
-            // Base ráster estándar OSM France (v1.12.14b): la misma base
-            // del minimapa web y del APK nativo (OSM estándar responde 429
-            // con usuarios concurrentes).
-            url="https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png"
-            subdomains="abc"
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>'
+            ref={baseLayerRef}
+            // v1.29.35 (pedido del cliente): base Positron de día y Dark
+            // de noche — ráster CARTO, el mismo diseño del minimapa web
+            // y del APK nativo. Failover: OSM France (v1.12.14b) si
+            // CARTO falla (peor es quedarse sin mapa).
+            eventHandlers={{
+              tileerror: () => {
+                const layer = baseLayerRef.current;
+                if (!layer) return;
+                tileErrRef.current += 1;
+                if (!failoverRef.current && tileErrRef.current >= 8) {
+                  failoverRef.current = true;
+                  layer.setUrl(OSM_FRANCE_URL);
+                }
+              },
+            }}
+            url={cartoTileUrl(dark)}
+            subdomains={CARTO_SUBDOMAINS}
+            attribution={CARTO_ATTR}
             maxZoom={19}
           />
 
@@ -2184,6 +2208,16 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
             OpenStreetMap
           </a>{" "}
           contributors ·{" "}
+          <a
+            href="https://carto.com/attributions"
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+            style={{ pointerEvents: "auto" }}
+          >
+            CARTO
+          </a>{" "}
+          ·{" "}
           <a
             href="https://opendatacommons.org/licenses/odbl/1-0/"
             target="_blank"

@@ -23,12 +23,18 @@
 // sin realce, en tema claro y en oscuro. El pitch se quitó de la
 // cámara (2D cenital). La paleta oscura NAV_COLORS (lienzo nativo de
 // la v1.3.x) también salió: código muerto, el ráster claro no la usa.
+//
+// v1.29.35 - pedido del cliente: base vectorial OpenFreeMap con
+// Positron de día y Dark de noche (lib/baseMap.ts). navStyle() deja
+// de ser la base visible y pasa a ser el RESPALDO ráster OSM France:
+// primera imagen mientras llega la base remota y failover si
+// OpenFreeMap cae (MiniMap y nativo).
 // ============================================================
 
 import type { StyleSpecification } from "maplibre-gl";
 
-/** Base principal (v1.12.14b): ráster estándar OSM France - mismo
- *  render que tile.openstreetmap.org, sin key y con límites más
+/** Respaldo del failover (v1.29.35): ráster estándar OSM France -
+ *  mismo render que tile.openstreetmap.org, sin key y con límites más
  *  generosos (OSM estándar responde 429 con usuarios concurrentes). */
 export const BASE_RASTER_TILES = ["a", "b", "c"].map(
   (s) => `https://${s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png`
