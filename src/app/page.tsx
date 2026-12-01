@@ -49,6 +49,7 @@ import { alerts } from "@/lib/alertEngine";
 import { programarAvisoHorario } from "@/lib/notificaciones";
 import { autoCheckAlAbrir, registrarToqueActualizacion } from "@/lib/actualizacion";
 import { t, useLang } from "@/lib/i18n";
+import { DemoLanding, type DemoDest } from "@/components/DemoLanding";
 import type { ExplorarSub } from "@/components/ExplorarView";
 import type { ProLockFeature } from "@/lib/planData";
 
@@ -172,13 +173,23 @@ export default function Home() {
   // el inicializador renderizaba "Demo" en el servidor y "GPS real" en el
   // cliente (mismatch de hidratación que el ensayo in-vivo registró).
   const [source, setSource] = useState<Source>("sim");
+  // Portada /demo (2026-12-01): la web muestra primero la PRESENTACIÓN
+  // del producto (DemoLanding) y «Probar la experiencia» entra a la app
+  // real en modo demo. El APK (export estático, NEXT_PUBLIC_STATIC=1) y
+  // los escape hatches ?gps=1 / ?app=1 la saltan: el teléfono y los
+  // enlaces de desarrollo abren directo en el ciclocomputador. La
+  // constante de build es estable en servidor y cliente (sin mismatch).
+  const esApk = process.env.NEXT_PUBLIC_STATIC === "1";
+  const [vista, setVista] = useState<"portada" | "app">(esApk ? "app" : "portada");
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_STATIC === "1") {
       setSource("gps");
       return;
     }
     try {
-      if (new URLSearchParams(window.location.search).has("gps")) setSource("gps");
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("gps")) setSource("gps");
+      if (params.has("gps") || params.has("app")) setVista("app");
     } catch {
       // sin window: queda demo
     }
@@ -336,6 +347,20 @@ export default function Home() {
     [ride.track, ride.position, ride.accuracyM, heading, me?.user.selectedPin, nav.route, nav.dest]
   );
 
+  /** Portada → app real: entra a la vista pedida (o Ride por defecto)
+      y aterriza en la subsección de Explorar cuando la lleva. */
+  const abrirDemo = (dest?: DemoDest) => {
+    if (dest?.explorarSub) setExplorarSub(dest.explorarSub);
+    setScreen(dest?.screen ?? "ride");
+    setVista("app");
+  };
+
+  // Portada de la demo (solo web): presentación del producto. La app
+  // sigue viva detrás (los hooks ya corren); al entrar no se reinicia nada.
+  if (vista === "portada") {
+    return <DemoLanding onAbrirDemo={abrirDemo} />;
+  }
+
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col">
       {/* A-04: aviso del plan Pedalea Seguro (cierre con fecha). */}
@@ -346,12 +371,28 @@ export default function Home() {
           <div className="h-9 w-9 rounded-lg bg-emerald-600 flex items-center justify-center shrink-0">
             <Bike className="h-5 w-5 text-(--c30-on-accent)" aria-hidden />
           </div>
-          <div className="min-w-0">
-            <h1 className="font-bold leading-tight tracking-tight">
-              Cumbre<span className="text-emerald-600 dark:text-emerald-400">30</span>
-            </h1>
-            <p className="text-[11px] text-muted-foreground leading-tight truncate">{t("nav.subtitle")}</p>
-          </div>
+          {/* Web: la marca devuelve a la portada de la demo. En el APK el
+              teléfono abre directo en la app y la marca no es interactiva. */}
+          {esApk ? (
+            <div className="min-w-0">
+              <h1 className="font-bold leading-tight tracking-tight">
+                Cumbre<span className="text-emerald-600 dark:text-emerald-400">30</span>
+              </h1>
+              <p className="text-[11px] text-muted-foreground leading-tight truncate">{t("nav.subtitle")}</p>
+            </div>
+          ) : (
+            <button
+              onClick={() => setVista("portada")}
+              aria-label={t("dl.volverPortada")}
+              title={t("dl.volverPortada")}
+              className="min-w-0 text-left transition-opacity hover:opacity-75"
+            >
+              <h1 className="font-bold leading-tight tracking-tight">
+                Cumbre<span className="text-emerald-600 dark:text-emerald-400">30</span>
+              </h1>
+              <p className="text-[11px] text-muted-foreground leading-tight truncate">{t("nav.subtitle")}</p>
+            </button>
+          )}
           <div className="ml-auto flex items-center gap-2">
             <GpsChip status={ride.gpsStatus} simRunning={status === "running" && ride.source === "sim"} />
             <PlanPill pro={pro.active} onClick={() => go("planes")} />
