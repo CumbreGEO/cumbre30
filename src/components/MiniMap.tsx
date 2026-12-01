@@ -332,72 +332,81 @@ function NavCanvas(props: NavCanvasProps) {
     mapRef.current = map;
 
     // Fuentes/capas de la app sobre el estilo ACTIVO (primer "load" y
-    // también tras cada setStyle): el guard getSource evita doble suma.
+    // también tras cada setStyle). Idempotente POR OPERACIÓN (v1.29.35:
+    // el guard global getSource("park") no basta — durante el recambio
+    // de estilo getSource y addSource pueden diverger un instante y un
+    // 2º llamado revienta), así una llamada repetida completa lo que
+    // falte sin duplicar nada.
     const installAppLayers = (m: MlMap) => {
-      if (m.getSource("park")) return; // ya instaladas en este estilo
-      m.addImage("c30-chev", makeChevronImage());
+      const addSource1 = (id: string, spec: maplibregl.GeoJSONSourceSpecification) => {
+        if (!m.getSource(id)) m.addSource(id, spec);
+      };
+      const addLayer1 = (layer: maplibregl.AddLayerObject) => {
+        if (!m.getLayer(layer.id)) m.addLayer(layer);
+      };
+      if (!m.hasImage("c30-chev")) m.addImage("c30-chev", makeChevronImage());
 
       // asa de depuración/E2E (no interfiere en producción)
       (window as unknown as Record<string, unknown>).__c30nav = m;
 
       // --- fuentes ---
-      m.addSource("park", { type: "geojson", data: toFc([polyFeat(PARK_POLYGON.map((p) => [p.lon, p.lat] as [number, number]))]) });
-      m.addSource("risk", {
+      addSource1("park", { type: "geojson", data: toFc([polyFeat(PARK_POLYGON.map((p) => [p.lon, p.lat] as [number, number]))]) });
+      addSource1("risk", {
         type: "geojson",
         data: toFc(RISK_ZONES.map((z) => polyFeat(circlePolygon(z.position.lat, z.position.lon, z.radiusM), { id: z.id }))),
       });
-      m.addSource("gates", {
+      addSource1("gates", {
         type: "geojson",
         // Limpieza del minimapa: SOLO los 4 accesos habilitados para
         // ciclistas (normativa Parquemet). El resto de accesos no se dibuja.
         data: toFc(GATES.filter((g) => g.ciclistas).map((g) => polyFeat(circlePolygon(g.position.lat, g.position.lon, 18), { id: g.id }))),
       });
-      m.addSource("track", { type: "geojson", data: toFc([]) });
-      m.addSource("route-remaining", { type: "geojson", data: toFc([]) });
-      m.addSource("route-traveled", { type: "geojson", data: toFc([]) });
+      addSource1("track", { type: "geojson", data: toFc([]) });
+      addSource1("route-remaining", { type: "geojson", data: toFc([]) });
+      addSource1("route-traveled", { type: "geojson", data: toFc([]) });
 
       // --- capas ---
-      m.addLayer({ id: "park-fill", type: "fill", source: "park", paint: { "fill-color": "#10b981", "fill-opacity": 0.09 } });
-      m.addLayer({ id: "park-line", type: "line", source: "park", paint: { "line-color": "#34d399", "line-width": 1.4, "line-opacity": 0.8 } });
-      m.addLayer({ id: "risk-fill", type: "fill", source: "risk", paint: { "fill-color": "#f59e0b", "fill-opacity": 0.14 } });
-      m.addLayer({ id: "risk-line", type: "line", source: "risk", paint: { "line-color": "#f59e0b", "line-width": 1, "line-opacity": 0.7 } });
-      m.addLayer({ id: "gates-fill", type: "fill", source: "gates", paint: { "fill-color": "#0f766e", "fill-opacity": 0.9 } });
-      m.addLayer({
+      addLayer1({ id: "park-fill", type: "fill", source: "park", paint: { "fill-color": "#10b981", "fill-opacity": 0.09 } });
+      addLayer1({ id: "park-line", type: "line", source: "park", paint: { "line-color": "#34d399", "line-width": 1.4, "line-opacity": 0.8 } });
+      addLayer1({ id: "risk-fill", type: "fill", source: "risk", paint: { "fill-color": "#f59e0b", "fill-opacity": 0.14 } });
+      addLayer1({ id: "risk-line", type: "line", source: "risk", paint: { "line-color": "#f59e0b", "line-width": 1, "line-opacity": 0.7 } });
+      addLayer1({ id: "gates-fill", type: "fill", source: "gates", paint: { "fill-color": "#0f766e", "fill-opacity": 0.9 } });
+      addLayer1({
         id: "track-line", type: "line", source: "track",
         layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": "#a3e635", "line-width": 3.5, "line-opacity": 0.9 },
       });
-      m.addLayer({
+      addLayer1({
         id: "traveled-line", type: "line", source: "route-traveled",
         filter: ["==", ["get", "ciclo"], true],
         layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": COLOR_CICLO, "line-width": 5, "line-opacity": 0.3 },
       });
-      m.addLayer({
+      addLayer1({
         id: "traveled-line-via", type: "line", source: "route-traveled",
         filter: ["==", ["get", "ciclo"], false],
         layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": COLOR_VIA, "line-width": 4, "line-opacity": 0.28 },
       });
-      m.addLayer({
+      addLayer1({
         id: "route-casing", type: "line", source: "route-remaining",
         filter: ["==", ["get", "kind"], "casing"],
         layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": COLOR_CASING, "line-width": ["interpolate", ["linear"], ["zoom"], 15, 9, 18, 14], "line-opacity": 0.9 },
       });
-      m.addLayer({
+      addLayer1({
         id: "route-ciclo", type: "line", source: "route-remaining",
         filter: ["==", ["get", "ciclo"], true],
         layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": COLOR_CICLO, "line-width": ["interpolate", ["linear"], ["zoom"], 15, 6.5, 18, 10], "line-opacity": 0.98 },
       });
-      m.addLayer({
+      addLayer1({
         id: "route-via", type: "line", source: "route-remaining",
         filter: ["all", ["==", ["get", "ciclo"], false], ["==", ["get", "kind"], "seg"]],
         layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": COLOR_VIA, "line-width": ["interpolate", ["linear"], ["zoom"], 15, 5, 18, 8], "line-opacity": 0.98 },
       });
-      m.addLayer({
+      addLayer1({
         id: "route-arrows", type: "symbol", source: "route-remaining",
         filter: ["==", ["get", "kind"], "seg"],
         layout: {
@@ -430,7 +439,11 @@ function NavCanvas(props: NavCanvasProps) {
     });
     const aplicaEstilo = (estilo: string | maplibregl.StyleSpecification) => {
       cambioPendiente = true;
-      map.setStyle(estilo);
+      // diff:false = REEMPLAZO completo del estilo (v1.29.35: el diff
+      // por defecto parcha el estilo activo y puede mezclar el ráster
+      // viejo con Positron y diverger getSource/addSource durante el
+      // recambio — causa del «Source park already exists»).
+      map.setStyle(estilo, { diff: false });
     };
     aplicaEstiloRef.current = aplicaEstilo;
 
