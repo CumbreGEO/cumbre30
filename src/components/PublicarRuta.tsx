@@ -20,7 +20,9 @@ import { publicarRuta } from "@/lib/rutasApi";
 import { borradores } from "@/lib/rutasBorrador";
 import { rutasStore, type RutaV2 } from "@/lib/rutasStore";
 import { t, useLang } from "@/lib/i18n";
-import { cartoTileUrl, CARTO_SUBDOMAINS, CARTO_ATTR, conectaFailoverTiles } from "@/lib/baseMap";
+import { cartoTileUrl, CARTO_SUBDOMAINS, CARTO_ATTR, conectaFailoverTiles, fetchCachedStyle, conectaFailoverGL } from "@/lib/baseMap";
+import "@maplibre/maplibre-gl-leaflet";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { useTemaMapa } from "@/hooks/useTemaMapa";
 
 type BboxMapa = { n: number; s: number; e: number; o: number };
@@ -46,10 +48,15 @@ export default function PublicarRuta({
   const [resultado, setResultado] = useState<string | null>(null);
   const mapaRef = useRef<HTMLDivElement | null>(null);
   const leafletRef = useRef<L.Map | null>(null);
-  // v1.29.35: preview con la misma base de la app (Positron/Dark).
+  // v1.29.37: preview con la MISMA base del minimapa — MapLibre GL +
+  // estilo vectorial OpenFreeMap (positron/dark) vía el plugin oficial
+  // @maplibre/maplibre-gl-leaflet. attributionControl activo: Leaflet
+  // llama layer.getAttribution() y el plugin expone la de la fuente
+  // del estilo («OpenFreeMap © OpenMapTiles Data from OpenStreetMap»),
+  // igual que el minimapa.
   const dark = useTemaMapa();
-  const baseLayerRef = useRef<L.TileLayer | null>(null);
-  const prevDarkRef = useRef(dark);
+  const baseLayerRef = useRef<L.TileLayer | L.MaplibreGL | null>(null);
+  const baseDarkRef = useRef(-1); // -1: aún sin base construida
   const prot = useMemo(() => {
     if (!ruta) return null;
     try {
@@ -58,13 +65,6 @@ export default function PublicarRuta({
       return null;
     }
   }, [ruta]);
-
-  // Cambio de tema con el preview abierto: la base gira en caliente.
-  useEffect(() => {
-    if (prevDarkRef.current === dark) return;
-    prevDarkRef.current = dark;
-    baseLayerRef.current?.setUrl(cartoTileUrl(dark));
-  }, [dark]);
 
   // Mapa de vista previa: instancia propia (el overlay vive en un
   // portal a body, fuera del mapa grande). Un único efecto crea el
@@ -75,17 +75,10 @@ export default function PublicarRuta({
     const el = mapaRef.current;
     if (!el) return;
     if (!leafletRef.current) {
-      // v1.29.35: base Positron/Dark ráster CARTO (la misma de la app).
       // attributionControl activo: este mapa suelto no tiene chip fijo
-      // externo, y CARTO exige crédito OSM+CARTO en pantalla.
+      // externo, y la licencia exige crédito en pantalla. La base GL
+      // llega con el efecto de abajo (definido después: corre luego).
       leafletRef.current = L.map(el, { zoomControl: false, attributionControl: true });
-      const base = L.tileLayer(cartoTileUrl(dark), {
-        maxZoom: 19,
-        subdomains: CARTO_SUBDOMAINS,
-        attribution: CARTO_ATTR,
-      }).addTo(leafletRef.current);
-      conectaFailoverTiles(base);
-      baseLayerRef.current = base;
     }
     const m = leafletRef.current;
     const grupo = L.featureGroup();
@@ -103,6 +96,57 @@ export default function PublicarRuta({
       grupo.remove();
     };
   }, [abierto, prot, verOriginal, ruta]);
+
+  // Base del preview (v1.29.37): MapLibre GL con el MISMO estilo
+  // OpenFreeMap del minimapa; se construye al abrir y se reconstruye
+  // al cambiar el tema (el canvas GL no tiene setUrl). Definido DESPUÉS
+  // del efecto de creación: los efectos corren en orden, así que
+  // leafletRef ya está listo. Sin estilo (sin red y sin caché) o con
+  // errores repetidos → ráster CARTO, y de ahí OSM France
+  // («peor es quedarse sin mapa»).
+  useEffect(() => {
+    const m = leafletRef.current;
+    if (!abierto || !m) return;
+    if (baseDarkRef.current === (dark ? 1 : 0)) return; // base ya correcta
+    let alive = true;
+    let gl: L.MaplibreGL | null = null;
+    const quitaBase = () => {
+      baseLayerRef.current?.remove();
+      baseLayerRef.current = null;
+    };
+    const ponRaster = () => {
+      if (!alive) return;
+      quitaBase();
+      const base = L.tileLayer(cartoTileUrl(dark), {
+        maxZoom: 19,
+        subdomains: CARTO_SUBDOMAINS,
+        attribution: CARTO_ATTR,
+      }).addTo(m);
+      conectaFailoverTiles(base);
+      baseLayerRef.current = base;
+      baseDarkRef.current = dark ? 1 : 0;
+    };
+    (async () => {
+      quitaBase();
+      const style = await fetchCachedStyle(dark);
+      if (!alive) return;
+      if (!style) {
+        ponRaster();
+        return;
+      }
+      gl = L.maplibreGL({ style }).addTo(m);
+      baseLayerRef.current = gl;
+      baseDarkRef.current = dark ? 1 : 0;
+      conectaFailoverGL(gl, () => {
+        if (!alive) return;
+        quitaBase();
+        ponRaster();
+      });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [abierto, dark]);
 
   if (!abierto || !ruta || !prot) return null;
 

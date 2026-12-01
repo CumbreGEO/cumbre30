@@ -48,6 +48,7 @@ import { PINS, DEFAULT_PIN } from "@/lib/pins";
 import { INCIDENT_BY_ID, INCIDENT_TYPES, compartirReporte, type IncidentTypeId } from "@/lib/incidents";
 import { pointInPolygon } from "@/lib/geo";
 import { cartoTileUrl, CARTO_SUBDOMAINS, CARTO_ATTR, OSM_FRANCE_URL } from "@/lib/baseMap";
+import GlBaseLayer from "@/components/GlBaseLayer";
 import { useTemaMapa } from "@/hooks/useTemaMapa";
 import { incidentIcon, userPinIcon, flagIcon, markIcon, poiIcon, banderaInicioIcon } from "@/lib/mapIcons";
 import { groupSegments, loadNetwork, type NavRoute, type Network } from "@/lib/routing";
@@ -1112,6 +1113,11 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
   // de v1.14.3 (tiles blancos fijos; el filtro nocturno map-dark de
   // globals.css ya estaba retirado).
   const dark = useTemaMapa();
+  // v1.29.37 (pedido del cliente: «debe ser el mismo para ambos, el
+  // de minimap»): base MapLibre GL con el MISMO estilo OpenFreeMap
+  // del minimapa; si OpenFreeMap falla, baseRaster=true y cae al
+  // ráster CARTO de respaldo (y de ahí a OSM France).
+  const [baseRaster, setBaseRaster] = useState(false);
   const baseLayerRef = useRef<L.TileLayer | null>(null);
   const tileErrRef = useRef(0);
   const failoverRef = useRef(false);
@@ -1642,15 +1648,21 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
             className="absolute bottom-0 right-0 z-[800] rounded-tl-md bg-white/85 px-1.5 py-0.5 text-[10px] leading-tight text-zinc-800"
             style={{ pointerEvents: "none" }}
           >
-            &copy;{" "}
-            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>
-              OpenStreetMap
-            </a>{" "}
-            contributors ·{" "}
-            <a href="https://carto.com/attributions" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>
-              CARTO
-            </a>{" "}
-            ·{" "}
+            {baseRaster ? (
+              <>
+                &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>OpenStreetMap</a> contributors ·{" "}
+                <a href="https://carto.com/attributions" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>CARTO</a>
+              </>
+            ) : (
+              // v1.29.37: la misma atribución del minimapa («OpenFreeMap
+              // © OpenMapTiles Data from OpenStreetMap»).
+              <>
+                <a href="https://openfreemap.org/" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>OpenFreeMap</a> &copy;{" "}
+                <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>OpenMapTiles</a> · Data from{" "}
+                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>OpenStreetMap</a>
+              </>
+            )}
+            {" "}·{" "}
             <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>
               ODbL
             </a>
@@ -1778,28 +1790,33 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
           // ODbL va FIJA fuera del wrapper, igual en web y APK.
           attributionControl={false}
         >
-          <TileLayer
-            ref={baseLayerRef}
-            // v1.29.35 (pedido del cliente): base Positron de día y Dark
-            // de noche — ráster CARTO, el mismo diseño del minimapa web
-            // y del APK nativo. Failover: OSM France (v1.12.14b) si
-            // CARTO falla (peor es quedarse sin mapa).
-            eventHandlers={{
-              tileerror: () => {
-                const layer = baseLayerRef.current;
-                if (!layer) return;
-                tileErrRef.current += 1;
-                if (!failoverRef.current && tileErrRef.current >= 8) {
-                  failoverRef.current = true;
-                  layer.setUrl(OSM_FRANCE_URL);
-                }
-              },
-            }}
-            url={cartoTileUrl(dark)}
-            subdomains={CARTO_SUBDOMAINS}
-            attribution={CARTO_ATTR}
-            maxZoom={19}
-          />
+          {baseRaster ? (
+            <TileLayer
+              ref={baseLayerRef}
+              // Respaldo (v1.29.37): ráster CARTO solo si OpenFreeMap
+              // falló; después OSM France tras 8 errores de tile
+              // (peor es quedarse sin mapa).
+              eventHandlers={{
+                tileerror: () => {
+                  const layer = baseLayerRef.current;
+                  if (!layer) return;
+                  tileErrRef.current += 1;
+                  if (!failoverRef.current && tileErrRef.current >= 8) {
+                    failoverRef.current = true;
+                    layer.setUrl(OSM_FRANCE_URL);
+                  }
+                },
+              }}
+              url={cartoTileUrl(dark)}
+              subdomains={CARTO_SUBDOMAINS}
+              attribution={CARTO_ATTR}
+              maxZoom={19}
+            />
+          ) : (
+            // v1.29.37: MapLibre GL con el MISMO estilo vectorial
+            // OpenFreeMap (positron/dark) del minimapa web y del APK.
+            <GlBaseLayer dark={dark} onFallback={() => setBaseRaster(true)} />
+          )}
 
           {/* Límite del parque */}
           <Polygon
@@ -2197,27 +2214,65 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
           className="absolute bottom-0 right-0 z-[600] rounded-tl-md bg-white/85 px-1.5 py-0.5 text-[10px] leading-tight text-zinc-800 dark:bg-zinc-900/85 dark:text-zinc-300"
           style={{ pointerEvents: "none" }}
         >
-          &copy;{" "}
-          <a
-            href="https://www.openstreetmap.org/copyright"
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-            style={{ pointerEvents: "auto" }}
-          >
-            OpenStreetMap
-          </a>{" "}
-          contributors ·{" "}
-          <a
-            href="https://carto.com/attributions"
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-            style={{ pointerEvents: "auto" }}
-          >
-            CARTO
-          </a>{" "}
-          ·{" "}
+          {baseRaster ? (
+            <>
+              &copy;{" "}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+                style={{ pointerEvents: "auto" }}
+              >
+                OpenStreetMap
+              </a>{" "}
+              contributors ·{" "}
+              <a
+                href="https://carto.com/attributions"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+                style={{ pointerEvents: "auto" }}
+              >
+                CARTO
+              </a>
+            </>
+          ) : (
+            // v1.29.37: la misma atribución del minimapa («OpenFreeMap
+            // © OpenMapTiles Data from OpenStreetMap»).
+            <>
+              <a
+                href="https://openfreemap.org/"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+                style={{ pointerEvents: "auto" }}
+              >
+                OpenFreeMap
+              </a>{" "}
+              &copy;{" "}
+              <a
+                href="https://openmaptiles.org/"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+                style={{ pointerEvents: "auto" }}
+              >
+                OpenMapTiles
+              </a>{" "}
+              · Data from{" "}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+                style={{ pointerEvents: "auto" }}
+              >
+                OpenStreetMap
+              </a>
+            </>
+          )}
+          {" "}·{" "}
           <a
             href="https://opendatacommons.org/licenses/odbl/1-0/"
             target="_blank"

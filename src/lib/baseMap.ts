@@ -1,16 +1,19 @@
 // ============================================================
-// Base cartográfica (v1.29.35, pedido del cliente): estilo
-// Positron de día y Dark de noche.
-// · MapLibre (minimapa web y APK nativo): estilos vectoriales
-//   OpenFreeMap, sin key (positron / dark) + OSM como datos.
-// · Leaflet (mapa grande, navegación web/APK y preview de
-//   publicación): equivalente ráster CARTO (light_all /
-//   dark_all), el mismo diseño Positron.
-// El ráster OSM France de siempre (v1.12.14b) queda como
-// RESPALDO por failover: «peor es quedarse sin mapa».
+// Base cartográfica (v1.29.37, pedido del cliente: «debe ser el
+// mismo para ambos, el de minimap»): TODAS las bases usan ya el
+// MISMO estilo vectorial OpenFreeMap (positron día / dark noche,
+// sin key) renderizado con MapLibre GL:
+// · Minimapa web y APK nativo: MapLibre directo (v1.29.36).
+// · Leaflet (mapa grande, navegación web y preview de publicación):
+//   plugin oficial @maplibre/maplibre-gl-leaflet — el GL vive DENTRO
+//   del mapa Leaflet y los overlays (parque, rutas, GPS) siguen
+//   intactos encima (v1.29.37).
+// El ráster CARTO light_all/dark_all queda como RESPALDO 1 y el
+// OSM France de siempre como RESPALDO 2 por failover: «peor es
+// quedarse sin mapa».
 // ============================================================
 import type { StyleSpecification } from "maplibre-gl";
-import type { TileLayer as LeafletTileLayer } from "leaflet";
+import type { TileLayer as LeafletTileLayer, MaplibreGL } from "leaflet";
 
 /** Estilos vectoriales OpenFreeMap (verificados: HTTP 200, style v8). */
 export const OFM_POSITRON_URL = "https://tiles.openfreemap.org/styles/positron";
@@ -25,6 +28,14 @@ export const cartoTileUrl = (dark: boolean) =>
 export const CARTO_SUBDOMAINS = "abcd";
 export const CARTO_ATTR =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+
+/** Atribución de la base vectorial OpenFreeMap (v1.29.37): el MISMO
+ *  texto que pinta el minimapa MapLibre en su control de atribución
+ *  («OpenFreeMap © OpenMapTiles Data from OpenStreetMap»). */
+export const OFM_ATTR_HTML =
+  '<a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> &copy; ' +
+  '<a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">&copy; OpenMapTiles</a> &middot; Data from ' +
+  '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
 
 /** Respaldo ráster OSM France (la base hasta v1.29.34). */
 export const OSM_FRANCE_URL = "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png";
@@ -81,6 +92,22 @@ export function conectaFailoverTiles(layer: LeafletTileLayer, maxErrores = 8): v
     if (n >= maxErrores) {
       layer.setUrl(OSM_FRANCE_URL);
       n = -1;
+    }
+  });
+}
+
+/** Failover MapLibre GL (v1.29.37): N errores del mapa GL con el estilo
+ *  ya cargado (tiles/recursos fallando en caliente) → avisa UNA única
+ *  vez para que el llamador caiga al ráster CARTO. Si el estilo no
+ *  descargó, fetchCachedStyle ya devuelve null y se cae directamente. */
+export function conectaFailoverGL(layer: MaplibreGL, alFallar: () => void, maxErrores = 5): void {
+  let n = 0;
+  layer.getMaplibreMap().on("error", () => {
+    if (n < 0) return; // ya avisamos
+    n += 1;
+    if (n >= maxErrores) {
+      n = -1;
+      alFallar();
     }
   });
 }
