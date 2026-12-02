@@ -32,7 +32,7 @@
 
 import nodemailer from "nodemailer";
 import crypto from "node:crypto";
-import { db } from "@/lib/db";
+import { rapiqoDb as db } from "@/lib/rapiqoDb";
 import { normalizeEmail } from "@/lib/proLicenseCore";
 
 export interface MpPayment {
