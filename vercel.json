@@ -22,6 +22,18 @@
       "permanent": false
     },
     {
+      "source": "/demo",
+      "has": [{ "type": "host", "value": "cumbregeo.cl" }],
+      "destination": "https://cumbre30.cumbregeo.cl/",
+      "permanent": false
+    },
+    {
+      "source": "/demo",
+      "has": [{ "type": "host", "value": "www.cumbregeo.cl" }],
+      "destination": "https://cumbre30.cumbregeo.cl/",
+      "permanent": false
+    },
+    {
       "source": "/privacidad",
       "destination": "/geo/cumbre30/privacidad",
       "permanent": true

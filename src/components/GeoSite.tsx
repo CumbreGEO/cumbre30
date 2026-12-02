@@ -775,7 +775,7 @@ export default function GeoSite({
                   <div className="producto-acciones">
                     <button className="btn btn-primario" onClick={() => irAPlanes(app30)}>Ver planes</button>
                     <button className="btn btn-secundario" onClick={() => setAppId(app30.id)}>Ver detalles</button>
-                    <a className="btn btn-fantasma" href="/demo">Probar demo</a>
+                    <a className="btn btn-fantasma" href="https://cumbre30.cumbregeo.cl/">Probar demo</a>
                     <a className="btn btn-fantasma" href="/geo/cumbreoutdoor">Conocer CumbreOutdoor</a>
                   </div>
                 </div>
@@ -1479,7 +1479,7 @@ export default function GeoSite({
                   {app.id === "cumbre30" && (
                     <>
                       <a
-                        href="/demo"
+                        href="https://cumbre30.cumbregeo.cl/"
                         className="btn btn-secundario apk-btn"
                       >
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden>
