@@ -7,6 +7,6 @@
 // ============================================================
 
 export const APP_VERSION = "1.29.40";
-export const APP_VERSION_CODE = 98;
-export const APK_FILE_NAME = "cumbre30-v1.29.38-code98.apk";
+export const APP_VERSION_CODE = 99;
+export const APK_FILE_NAME = "cumbre30-v1.29.40-code99.apk";
 export const APK_SIZE_MB = 56;
