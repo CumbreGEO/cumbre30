@@ -227,6 +227,7 @@ const CSS = `
 #geo-root .producto-acciones{display:flex;gap:10px;flex-wrap:wrap}
 #geo-root .producto-nota{margin:14px 0 0;font-size:.85rem;color:var(--gris)}
 #geo-root .mockup-rapiqo{display:block;width:100%;height:auto}
+#geo-root .mockup-cumbre30{display:block;width:100%;height:auto}
 #geo-root .nosotros-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px}
 #geo-root .nosotros-tarjeta{background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radio);padding:26px;box-shadow:var(--sombra)}
 #geo-root .nosotros-tarjeta h3{margin:0 0 .5rem;color:var(--verde-osc)}
@@ -443,6 +444,64 @@ function MockupRapiqoGeo() {
       <text x="262" y="151.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#42514b">DOCX</text>
       <rect x="132" y="186" width="96" height="26" rx="8" fill="#5a8f57" />
       <text x="180" y="202.5" textAnchor="middle" fill="#fff" fontSize="10.5" fontWeight="700">Convertir</text>
+    </svg>
+  );
+}
+
+// Mockup de la interfaz de Cumbre30 (reutilizable desde la tarjeta).
+// Misma técnica que MockupRapiqoGeo: SVG 360×240 con la interfaz real
+// de la app (cabecera + GPS, clima, mapa con ruta, velocidad,
+// distancia/tiempo y botón Iniciar ride) en la paleta corporativa.
+// Reemplaza a la captura de pantalla completa (01-ride.jpg), que en
+// móvil ocupaba toda la página.
+function MockupCumbre30Geo() {
+  return (
+    <svg
+      className="mockup-cumbre30"
+      viewBox="0 0 360 240"
+      role="img"
+      aria-label="Mockup de la interfaz de Cumbre30, la aplicación de CumbreOutdoor"
+    >
+      {/* Superficie de la app (tema oscuro) */}
+      <rect width="360" height="240" rx="10" fill="#101c17" />
+      {/* Cabecera: ícono + nombre + chips GPS/FREE */}
+      <rect x="12" y="10" width="24" height="24" rx="6" fill="#1f4237" />
+      <circle cx="19" cy="27" r="3" fill="none" stroke="#fff" strokeWidth="1.1" />
+      <circle cx="30" cy="27" r="3" fill="none" stroke="#fff" strokeWidth="1.1" />
+      <path d="M19 27 L23 20.5 H27.5 L30 27 M23 20.5 L26 27" stroke="#fff" strokeWidth="1.1" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="44" y="21.5" fontSize="12.5" fontWeight="800" fill="#fff">Cumbre30</text>
+      <text x="44" y="31.5" fontSize="7.5" fill="#9db8b1">Ciclocomputador GPS</text>
+      <rect x="234" y="12" width="54" height="15" rx="7.5" fill="#1f4237" stroke="#3d5c4e" strokeWidth="1" />
+      <text x="261" y="22.5" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#a9d6ab">GPS activo</text>
+      <rect x="294" y="12" width="36" height="15" rx="7.5" fill="none" stroke="#3d5c4e" strokeWidth="1" />
+      <text x="312" y="22.5" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#c8d9d4">FREE</text>
+      {/* Franja de clima y ubicación */}
+      <rect x="12" y="42" width="336" height="18" rx="6" fill="#16241d" />
+      <circle cx="24" cy="51" r="3" fill="#e8a33d" />
+      <path d="M24 45.5 V47 M24 55 V56.5 M18.5 51 H20 M28 51 H29.5 M20 47 L21 48 M27 54 L28 55 M28 47 L27 48 M21 54 L20 55" stroke="#e8a33d" strokeWidth="1" strokeLinecap="round" />
+      <text x="34" y="54" fontSize="8.5" fill="#c8d9d4">30° Despejado</text>
+      <text x="340" y="54" textAnchor="end" fontSize="8" fill="#9db8b1">Santiago · 12:36</text>
+      {/* Mapa con ruta y posición */}
+      <rect x="12" y="68" width="222" height="118" rx="8" fill="#e9eee6" />
+      <path d="M12 96 H234 M12 128 H234 M60 68 V186 M120 68 V186 M180 68 V186" stroke="#d6ded4" strokeWidth="2" />
+      <path d="M12 112 H234" stroke="#e0e6da" strokeWidth="5" />
+      <path d="M24 174 C60 160, 84 150, 104 132 S140 104, 150 100" stroke="#5a8f57" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <path d="M106 95 h8 M110 91 v8" stroke="#6d7c76" strokeWidth="1.2" strokeLinecap="round" />
+      <circle cx="150" cy="100" r="7" fill="#5a8f57" opacity="0.25" />
+      <circle cx="150" cy="100" r="4" fill="#5a8f57" />
+      <circle cx="150" cy="100" r="1.8" fill="#fff" />
+      {/* Columna de datos: velocidad + tarjetas */}
+      <text x="246" y="104" fontSize="26" fontWeight="800" fill="#fff">0</text>
+      <text x="264" y="103" fontSize="9" fill="#9db8b1">km/h</text>
+      <rect x="242" y="114" width="106" height="32" rx="6" fill="#16241d" stroke="#24382e" strokeWidth="1" />
+      <text x="250" y="125.5" fontSize="6.5" fontWeight="700" fill="#9db8b1">DISTANCIA</text>
+      <text x="250" y="140.5" fontSize="10" fontWeight="800" fill="#fff">0,00 km</text>
+      <rect x="242" y="152" width="106" height="32" rx="6" fill="#16241d" stroke="#24382e" strokeWidth="1" />
+      <text x="250" y="163.5" fontSize="6.5" fontWeight="700" fill="#9db8b1">TIEMPO</text>
+      <text x="250" y="178.5" fontSize="10" fontWeight="800" fill="#fff">00:00</text>
+      {/* Botón principal */}
+      <rect x="12" y="200" width="336" height="26" rx="8" fill="#5a8f57" />
+      <text x="180" y="216.5" textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">Iniciar ride</text>
     </svg>
   );
 }
@@ -754,8 +813,8 @@ export default function GeoSite({
                 </div>
               </div>
               <div className="producto">
-                <div className="producto-visual">
-                  <img src={app30.imagenes[0]?.src} alt="Cumbre30 registrando un ride con mapa en vivo" />
+                <div className="producto-visual" style={{ padding: 10 }}>
+                  <MockupCumbre30Geo />
                 </div>
                 <div>
                   <h4 className="producto-nombre">
