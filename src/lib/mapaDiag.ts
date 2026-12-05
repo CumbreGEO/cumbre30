@@ -1,13 +1,8 @@
 // ============================================================
-// Diagnóstico de mapas (v1.13.5): el render nativo quedó dormido
-// tras dos intentos fallidos en dispositivo (v1.13.2-v1.13.4: mapa
-// negro con backend Vulkan y también con OpenGL ES del artefacto
-// -opengl). En v1.3.1 ya se había documentado que el WebView de ese
-// teléfono no renderiza NI el mapa nativo NI el GL JS web.
-// Para el próximo intento necesitamos datos reales: GPU que reporta
-// el WebView, soporte WebGL1/2, versión de Android/Chrome. Se
-// recolecta al abrir Configuración → Acerca de y se muestra en la
-// misma pantalla: una captura vale como reporte completo.
+// Diagnóstico de mapas: con la cartografía unificada en MapLibre GL
+// (v1.29.40, web + APK) el soporte WebGL del WebView ES el motor:
+// GPU reportada, WebGL1/2 y versión de Android/Chrome se muestran
+// en Configuración → Acerca de (una captura vale como reporte).
 // ============================================================
 
 export type MapaDiag = {
@@ -53,7 +48,7 @@ export function recolectarDiagMapa(): MapaDiag {
     webgl1,
     webgl2,
     gpu,
-    motorMapas: "Leaflet ráster (compatibilidad)",
+    motorMapas: "MapLibre GL JS (unificado web + APK)",
   };
 }
 

@@ -1,8 +1,10 @@
 "use client";
 
 // ============================================================
-// Cámara de navegación compartida (LeafletNav del APK + MapView
-// del mapa grande), v1.12.10:
+// Cámara de navegación del mapa grande (MapLibre GL), v1.12.10.
+// v1.29.40: el bearing que produce este hook lo aplica la cámara GL
+// de BigMapCanvas (map.easeTo bearing) — el minimapa lleva su propia
+// cámara route-first en MiniMap, con el mismo orden de prioridades.
 //  · MODO RUMBO (Waze): el «norte» de la vista es el RUMBO - la
 //    dirección de avance apunta hacia arriba; en los giros rota
 //    el mapa y el pin queda fijo y centrado, así la ruta se ve

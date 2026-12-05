@@ -12,8 +12,8 @@ public class MainActivity extends BridgeActivity {
     // ⚠️ En Capacitor 8, super.onCreate() crea el Bridge y consume la lista
     // de plugins: los registerPlugin DEBEN ir ANTES de super.onCreate().
     // (Así estaban después y nunca se registraban → "not implemented".)
-    // Mapas nativos (MapLibre Native) bajo el WebView
-    registerPlugin(NativeMapPlugin.class);
+    // v1.29.40: el plugin de mapas nativos (MapLibre Native) quedó fuera
+    // con la unificación GL — toda la cartografía corre en el WebView.
     // GPS en primer plano (FGS tipo LOCATION) + hápticos nativos
     registerPlugin(RideNativePlugin.class);
     // Inicio de sesión con Google (selector de cuentas nativo)

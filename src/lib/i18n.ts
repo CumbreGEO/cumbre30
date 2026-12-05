@@ -928,6 +928,8 @@ const D: Record<string, E> = {
   "mini.urgencia": ["¿Urgencia o peligro grande? Llama a la línea oficial de emergencias del parque y avisa al personal más cercano.", "Major emergency or danger? Call the park's official emergency line and alert the nearest staff.", "Urgência ou perigo grande? Ligue para a linha oficial de emergências do parque e avise a equipe mais próxima."],
   "mini.destino": ["Destino", "Destination", "Destino"],
   "mini.calculando": ["Calculando ruta…", "Calculating route…", "Calculando rota…"],
+  // v1.29.40 - cartografía unificada en GL: sin WebGL no hay ráster de respaldo.
+  "mini.sinWebgl": ["Este navegador no soporta WebGL, así que el mapa MapLibre no puede dibujarse. Actualiza tu navegador o el WebView de la app.", "This browser does not support WebGL, so the MapLibre map cannot render. Update your browser or the app's WebView.", "Este navegador não suporta WebGL, então o mapa MapLibre não pode ser desenhado. Atualize seu navegador ou o WebView do app."],
   // v1.13.3 - banner + franja de datos tipo ciclocomputador (2D cenital).
   // SIN velocímetro: la velocidad vive en el velocímetro principal.
   "mini.fuera": ["Fuera de ruta", "Off route", "Fora da rota"],

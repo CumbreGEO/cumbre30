@@ -88,19 +88,6 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
-    // Mapas nativos (MapLibre Native - mismo motor WebGL que el minimapa web)
-    // v1.13.2: 11.11.0 → 13.7.1 (línea estable al día; el plugin usa la API
-    // estable MapView/MapLibreMapOptions, sin cambios de paquete)
-    // v1.13.4 — CAUSA RAÍZ del «mapa negro» de v1.13.2/1.13.3: desde 13.0.0
-    // el artefacto estándar android-sdk usa VULKAN como backend (breaking,
-    // changelog MapLibre), y Vulkan + textureMode(true) (TextureView, que el
-    // plugin necesita para componer bajo el WebView) no dibuja nada:
-    // upstream maplibre-native #3099 y «Vulkan runtime + RenderMode.Texture
-    // renders nothing» (sep-2026). El artefacto -opengl mantiene la API
-    // idéntica con backend OpenGL ES, donde TextureView es el camino
-    // soportado (y 13.7.1 trae el fix de capas ráster invisibles en
-    // Adreno 3xx, crítico para nuestra base OSM ráster).
-    implementation "org.maplibre.gl:android-sdk-opengl:13.7.1"
     // Google Sign-In (selector de cuentas nativo, sin Firebase)
     implementation "com.google.android.gms:play-services-auth:21.3.0"
     implementation project(':capacitor-android')

@@ -13,17 +13,21 @@
 // ============================================================
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import L from "leaflet";
+import * as maplibregl from "maplibre-gl";
+import type { Map as MlMap } from "maplibre-gl";
 import { ShieldCheck, Send, TriangleAlert } from "lucide-react";
 import { protegerRuta } from "@/lib/proteccionRuta";
 import { publicarRuta } from "@/lib/rutasApi";
 import { borradores } from "@/lib/rutasBorrador";
 import { rutasStore, type RutaV2 } from "@/lib/rutasStore";
 import { t, useLang } from "@/lib/i18n";
-import { cartoTileUrl, CARTO_SUBDOMAINS, CARTO_ATTR, conectaFailoverTiles, fetchCachedStyle, conectaFailoverGL } from "@/lib/baseMap";
-import "@maplibre/maplibre-gl-leaflet";
+import { ofmStyleUrl } from "@/lib/baseMap";
+import { circlePolygon, navStyle, OSM_ORG_FALLBACK_TILES } from "@/lib/navStyle";
+import { polyFeat, toFc } from "@/lib/navCanvasLogic";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "@/lib/maplibreWorker";
 import { useTemaMapa } from "@/hooks/useTemaMapa";
+import type { FeatureCollection } from "geojson";
 
 type BboxMapa = { n: number; s: number; e: number; o: number };
 
@@ -47,16 +51,15 @@ export default function PublicarRuta({
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState<string | null>(null);
   const mapaRef = useRef<HTMLDivElement | null>(null);
-  const leafletRef = useRef<L.Map | null>(null);
-  // v1.29.37: preview con la MISMA base del minimapa — MapLibre GL +
-  // estilo vectorial OpenFreeMap (positron/dark) vía el plugin oficial
-  // @maplibre/maplibre-gl-leaflet. attributionControl activo: Leaflet
-  // llama layer.getAttribution() y el plugin expone la de la fuente
-  // del estilo («OpenFreeMap © OpenMapTiles Data from OpenStreetMap»),
-  // igual que el minimapa.
+  // v1.29.40 - preview 100% MapLibre GL (mismo motor que toda la app;
+  // sin el plugin gl-leaflet de Leaflet). attributionControl nativo:
+  // el estilo trae la atribución de su fuente, igual que el minimapa.
   const dark = useTemaMapa();
-  const baseLayerRef = useRef<L.TileLayer | L.MaplibreGL | null>(null);
-  const baseDarkRef = useRef(-1); // -1: aún sin base construida
+  const mapRef = useRef<MlMap | null>(null);
+  const aplicaEstiloRef = useRef<((e: string | maplibregl.StyleSpecification) => void) | null>(null);
+  const baseErrRef = useRef(0);
+  const lastDarkRef = useRef(dark);
+  const [styleEpoch, setStyleEpoch] = useState(0);
   const prot = useMemo(() => {
     if (!ruta) return null;
     try {
@@ -67,86 +70,141 @@ export default function PublicarRuta({
   }, [ruta]);
 
   // Mapa de vista previa: instancia propia (el overlay vive en un
-  // portal a body, fuera del mapa grande). Un único efecto crea el
-  // mapa si falta y dibuja la geometría protegida + zonas de extremo
-  // (+ la original solo si el creador la muestra, opt-in).
+  // portal a body, fuera del mapa grande). Se crea al abrir y se
+  // DESTRUYE al cerrar (el contenedor DOM se desmonta: un mapa GL
+  // sobreviviente apuntaría a un nodo muerto). Instala fuentes/capas
+  // idempotentes tras cada recambio de estilo.
   useEffect(() => {
-    if (!abierto || !prot) return;
-    const el = mapaRef.current;
-    if (!el) return;
-    if (!leafletRef.current) {
-      // attributionControl activo: este mapa suelto no tiene chip fijo
-      // externo, y la licencia exige crédito en pantalla. La base GL
-      // llega con el efecto de abajo (definido después: corre luego).
-      leafletRef.current = L.map(el, { zoomControl: false, attributionControl: true });
+    if (!abierto) {
+      mapRef.current?.remove();
+      mapRef.current = null;
+      aplicaEstiloRef.current = null;
+      baseErrRef.current = 0;
+      return;
     }
-    const m = leafletRef.current;
-    const grupo = L.featureGroup();
-    L.polyline(prot.coords.map((p) => [p.lat, p.lon] as [number, number]), { color: "#059669", weight: 4 }).addTo(grupo);
-    if (verOriginal && ruta) L.polyline(ruta.coords.map((p) => [p.lat, p.lon] as [number, number]), { color: "#8b5cf6", weight: 3, dashArray: "6 6" }).addTo(grupo);
-    L.circle([prot.inicioAprox.lat, prot.inicioAprox.lon], { radius: 150, color: "#059669", weight: 1, fillOpacity: 0.15 }).addTo(grupo);
-    L.circle([prot.finAprox.lat, prot.finAprox.lon], { radius: 150, color: "#059669", weight: 1, fillOpacity: 0.15 }).addTo(grupo);
-    grupo.addTo(m);
-    // El mapa se acaba de crear: fitBounds difiere a whenReady — llamarlo
-    // síncrono crashea (layerPointToLatLng sobre tamaño no calculado).
-    m.whenReady(() => {
-      try { m.fitBounds(grupo.getBounds(), { padding: [16, 16] }); } catch { /* bounds vacíos */ }
+    const el = mapaRef.current;
+    if (!el || mapRef.current) return;
+    const map = new maplibregl.Map({
+      container: el,
+      style: navStyle(),
+      center: [-70.636, -33.408],
+      zoom: 13,
+      attributionControl: { compact: false },
     });
-    return () => {
-      grupo.remove();
-    };
-  }, [abierto, prot, verOriginal, ruta]);
-
-  // Base del preview (v1.29.37): MapLibre GL con el MISMO estilo
-  // OpenFreeMap del minimapa; se construye al abrir y se reconstruye
-  // al cambiar el tema (el canvas GL no tiene setUrl). Definido DESPUÉS
-  // del efecto de creación: los efectos corren en orden, así que
-  // leafletRef ya está listo. Sin estilo (sin red y sin caché) o con
-  // errores repetidos → ráster CARTO, y de ahí OSM France
-  // («peor es quedarse sin mapa»).
-  useEffect(() => {
-    const m = leafletRef.current;
-    if (!abierto || !m) return;
-    if (baseDarkRef.current === (dark ? 1 : 0)) return; // base ya correcta
-    let alive = true;
-    let gl: L.MaplibreGL | null = null;
-    const quitaBase = () => {
-      baseLayerRef.current?.remove();
-      baseLayerRef.current = null;
-    };
-    const ponRaster = () => {
-      if (!alive) return;
-      quitaBase();
-      const base = L.tileLayer(cartoTileUrl(dark), {
-        maxZoom: 19,
-        subdomains: CARTO_SUBDOMAINS,
-        attribution: CARTO_ATTR,
-      }).addTo(m);
-      conectaFailoverTiles(base);
-      baseLayerRef.current = base;
-      baseDarkRef.current = dark ? 1 : 0;
-    };
-    (async () => {
-      quitaBase();
-      const style = await fetchCachedStyle(dark);
-      if (!alive) return;
-      if (!style) {
-        ponRaster();
-        return;
-      }
-      gl = L.maplibreGL({ style }).addTo(m);
-      baseLayerRef.current = gl;
-      baseDarkRef.current = dark ? 1 : 0;
-      conectaFailoverGL(gl, () => {
-        if (!alive) return;
-        quitaBase();
-        ponRaster();
+    mapRef.current = map;
+    const aplicaEstilo = (e: string | maplibregl.StyleSpecification) => map.setStyle(e, { diff: false });
+    aplicaEstiloRef.current = aplicaEstilo;
+    const APP_SOURCES = new Set(["pub-prot", "pub-original", "pub-puntas"]);
+    let cambioPendiente = false;
+    const install = (m: MlMap) => {
+      const addSource1 = (id: string, spec: maplibregl.GeoJSONSourceSpecification) => {
+        if (!m.getSource(id)) m.addSource(id, spec);
+      };
+      const addLayer1 = (layer: maplibregl.AddLayerObject) => {
+        if (!m.getLayer(layer.id)) m.addLayer(layer);
+      };
+      addSource1("pub-prot", { type: "geojson", data: toFc([]) });
+      addSource1("pub-original", { type: "geojson", data: toFc([]) });
+      addSource1("pub-puntas", { type: "geojson", data: toFc([]) });
+      addLayer1({ id: "pub-puntas", type: "fill", source: "pub-puntas", paint: { "fill-color": "#059669", "fill-opacity": 0.15, "fill-outline-color": "#059669" } });
+      addLayer1({
+        id: "pub-prot", type: "line", source: "pub-prot",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#059669", "line-width": 4, "line-opacity": 0.95 },
       });
-    })();
-    return () => {
-      alive = false;
+      addLayer1({
+        id: "pub-original", type: "line", source: "pub-original",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#8b5cf6", "line-width": 3, "line-opacity": 0.9, "line-dasharray": [1, 1] },
+      });
     };
+    map.on("styledata", () => {
+      if (!cambioPendiente || !map.isStyleLoaded()) return;
+      cambioPendiente = false;
+      install(map);
+      setStyleEpoch((e) => e + 1);
+    });
+    map.on("load", () => install(map));
+    map.on("error", (e) => {
+      if (baseErrRef.current < 0) return;
+      const ev = e as unknown as { sourceId?: string; error?: { message?: string } };
+      if (ev.sourceId && APP_SOURCES.has(ev.sourceId)) return;
+      const msg = ev.error?.message ?? "";
+      if (!ev.sourceId && !/tile|base|fetch|status|ajax|glyph/i.test(msg)) return;
+      baseErrRef.current += 1;
+      if (baseErrRef.current >= 5) {
+        // OpenFreeMap caído → ráster OSM France; si ese también falla,
+        // OSM.org («peor es quedarse sin mapa», v1.3.2).
+        if (baseErrRef.current < 5) return;
+        baseErrRef.current = 0;
+        cambioPendiente = true;
+        aplicaEstilo(navStyle());
+        map.once("styledata", () => {
+          const src = map.getSource("base") as maplibregl.RasterTileSource | undefined;
+          if (src && typeof src.setTiles === "function") {
+            src.setTiles(OSM_ORG_FALLBACK_TILES);
+            baseErrRef.current = -1; // un solo cambio por sesión
+          }
+        });
+      }
+    });
+    // Base vectorial Positron/Dark llega por setStyle un instante
+    // después (mismo arranque del minimapa, v1.29.35).
+    cambioPendiente = true;
+    aplicaEstilo(ofmStyleUrl(dark));
+    lastDarkRef.current = dark;
+    const ro = new ResizeObserver(() => map.resize());
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      map.remove();
+      mapRef.current = null;
+      aplicaEstiloRef.current = null;
+    };
+  }, [abierto]);
+
+  // Tema: reconstruir la base al cambiar claro/oscuro (el estilo es
+  // distinto; el ráster de failover sigue igual).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!abierto || !map) return;
+    if (lastDarkRef.current === dark) return;
+    lastDarkRef.current = dark;
+    baseErrRef.current = 0;
+    aplicaEstiloRef.current?.(ofmStyleUrl(dark));
   }, [abierto, dark]);
+
+  // --- geometría viva (se re-aplica tras cada recambio de estilo) ---
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!abierto || !prot || !map) return;
+    const set = (id: string, fc: FeatureCollection) => {
+      const src = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
+      if (src) src.setData(fc);
+    };
+    set("pub-prot", toFc([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: prot.coords.map((p) => [p.lon, p.lat]) } }]));
+    set(
+      "pub-original",
+      verOriginal && ruta && ruta.coords.length > 1
+        ? toFc([{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: ruta.coords.map((p) => [p.lon, p.lat]) } }])
+        : toFc([])
+    );
+    set(
+      "pub-puntas",
+      toFc([
+        polyFeat(circlePolygon(prot.inicioAprox.lat, prot.inicioAprox.lon, 150), { id: "ini" }),
+        polyFeat(circlePolygon(prot.finAprox.lat, prot.finAprox.lon, 150), { id: "fin" }),
+      ])
+    );
+    // Encuadre de la vista: geometría protegida (y original si se ve).
+    const pts: [number, number][] = prot.coords.map((p) => [p.lon, p.lat]);
+    if (verOriginal && ruta) for (const p of ruta.coords) pts.push([p.lon, p.lat]);
+    if (pts.length > 1) {
+      const b = new maplibregl.LngLatBounds(pts[0], pts[0]);
+      for (const c of pts) b.extend(c);
+      map.fitBounds(b, { padding: 16, duration: 600 });
+    }
+  }, [abierto, prot, verOriginal, ruta, styleEpoch]);
 
   if (!abierto || !ruta || !prot) return null;
 

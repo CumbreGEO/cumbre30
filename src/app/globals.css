@@ -202,13 +202,9 @@ html[data-accent="grafito"] {
 
 /* Mapa SIEMPRE claro (v1.14.3): se retiró el bloque .map-dark que
    invertía los tiles OSM en tema oscuro — el cliente pidió el mapa
-   blanco tipo Google Maps en todo momento. Los tooltips de Leaflet
+   blanco tipo Google Maps en todo momento. Con la unificación GL
+   (v1.29.40) toda la cartografía es MapLibre: los popups/controles
    heredan el tema de la app sin necesidad de estilos nocturnos. */
-
-/* Los controles internos del mapa (escala) quedan bajo las capas de la app */
-.c30-minimap .leaflet-control-container {
-  z-index: 400;
-}
 
 /* ============================================================
    Pin del ciclista en el minimapa MapLibre (navegación 3D):

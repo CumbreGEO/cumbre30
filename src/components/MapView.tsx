@@ -9,26 +9,11 @@
 // se traza sola desde tu ubicación (grafo propio u OSRM bici).
 // ============================================================
 
-import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from "react";
-import "leaflet/dist/leaflet.css";
-import L from "leaflet";
-import {
-  Circle,
-  CircleMarker,
-  MapContainer,
-  Marker,
-  Polygon,
-  Polyline,
-  Popup,
-  TileLayer,
-  Tooltip,
-  useMap,
-  useMapEvents,
-} from "react-leaflet";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Crosshair, AlertTriangle, Trash2, X, Search, MapPin, Flag, Crown, Lock, Layers, ChevronDown, Eye, Share2, Check, RefreshCw, Route, Milestone, Navigation, PencilRuler } from "lucide-react";
 import { apiUrl } from "@/lib/backend";
 import { useCamaraRumbo } from "@/hooks/useCamaraRumbo";
-import { NAV_DESTINATIONS, PARK_POLYGON, RISK_ZONES, type LatLng } from "@/lib/park";
+import { NAV_DESTINATIONS, type LatLng } from "@/lib/park";
 import { SECTORES_EMERGENCIA } from "@/lib/sectoresEmergencia";
 import {
   CAPA_ACCESOS,
@@ -44,18 +29,12 @@ import {
   type CapaPunto,
   type CapaPuntoBase,
 } from "@/lib/mapLayers";
-import { PINS, DEFAULT_PIN } from "@/lib/pins";
-import { INCIDENT_BY_ID, INCIDENT_TYPES, compartirReporte, type IncidentTypeId } from "@/lib/incidents";
-import { pointInPolygon } from "@/lib/geo";
-import { cartoTileUrl, CARTO_SUBDOMAINS, CARTO_ATTR, OSM_FRANCE_URL } from "@/lib/baseMap";
-import GlBaseLayer from "@/components/GlBaseLayer";
+import { INCIDENT_TYPES, compartirReporte, type IncidentTypeId } from "@/lib/incidents";
+import { DEFAULT_PIN } from "@/lib/pins";
+import BigMapCanvas, { type Focus } from "@/components/BigMapCanvas";
 import { useTemaMapa } from "@/hooks/useTemaMapa";
-import { incidentIcon, userPinIcon, flagIcon, markIcon, poiIcon, banderaInicioIcon } from "@/lib/mapIcons";
-import { groupSegments, loadNetwork, type NavRoute, type Network } from "@/lib/routing";
-import { useIncidentFeed, addIncident, removeIncident, saveLocalIncidents, loadLocalIncidents, voteIncident, incidentVoteOf, type IncidentItem } from "@/hooks/useIncidentFeed";
-import { isNativeMapPlatform } from "@/lib/nativeMapBridge";
-import NativeMapCanvas from "@/components/NativeMapCanvas";
-import { buildCicloFeature } from "@/lib/navCanvasLogic";
+import { loadNetwork, type NavRoute, type Network } from "@/lib/routing";
+import { useIncidentFeed, addIncident, removeIncident, saveLocalIncidents, loadLocalIncidents, voteIncident, type IncidentItem, type IncidentVote } from "@/hooks/useIncidentFeed";
 import { useProLicense } from "@/lib/proLicense";
 import { addMark, removeMark, useMarks, normalizeForSearch } from "@/lib/marks";
 import { useCreadorTrazas } from "@/hooks/useCreadorTrazas";
@@ -66,7 +45,6 @@ import BibliotecaRutas from "@/components/BibliotecaRutas";
 import PublicarRuta from "@/components/PublicarRuta";
 import type { BboxMapa } from "@/components/CatalogoTab";
 import type { RutaPublica } from "@/lib/rutasApi";
-import { polylineDecode } from "@/lib/routeGeo";
 import { useTrazas, removeTraza, type TrazaGuardada } from "@/lib/trazasUsuario";
 import { rutaProyectadaStore, type RutaProyectada } from "@/lib/rutaProyectada";
 import { useRutaProyectada } from "@/hooks/useRutaProyectada";
@@ -75,11 +53,6 @@ import type { CapaRuta } from "@/lib/mapLayers";
 import type { ProLockFeature } from "@/lib/planData";
 import type { NavDest } from "@/hooks/useNavEngine";
 import { t, useLang } from "@/lib/i18n";
-
-function pinEmoji(pinId: string): string {
-  const p = PINS[pinId as keyof typeof PINS];
-  return p ? p.emoji : "📍";
-}
 
 type Props = {
   track: LatLng[];
@@ -138,105 +111,13 @@ export type OrdenExplorar = {
 /** Props públicas de MapView (ExplorarView las reenvía tal cual). */
 export type MapViewProps = Props;
 
-// SIN ubicación automática (cliente, 2026-11-12): el mapa NO se envía
-// solo a la posición del ciclista - perseguía el dedo y no dejaba
-// navegar/explorar. La ubicación se centra SOLO con el botón
-// «Centrar en mi ubicación» (LocateHandler abajo).
-function LocateHandler({ target }: { target: LatLng | null }) {
-  const map = useMap();
-  useEffect(() => {
-    if (!target) return;
-    map.flyTo([target.lat, target.lon], Math.max(map.getZoom(), 16), { duration: 0.8 });
-  }, [target, map]);
-  return null;
-}
-
-function ClickHandler({ onPick, enabled }: { onPick: (p: LatLng) => void; enabled: boolean }) {
-  useMapEvents({
-    click(e) {
-      if (enabled) onPick({ lat: e.latlng.lat, lon: e.latlng.lng });
-    },
-  });
-  return null;
-}
-
-/** Cuando llega la ruta pedida desde el buscador, la encuadra COMPLETA
- *  (inicio → destino) UNA sola vez; después la vista queda libre para
- *  que el ciclista explore sin que nadie se la lleve. Rutas del
- *  velocímetro/minimapa no se enmarcan. */
-function RouteFitter({
-  route,
-  pendingRef,
-}: {
-  route: NavRoute | null;
-  pendingRef: { current: boolean };
-}) {
-  const map = useMap();
-  useEffect(() => {
-    if (!route || route.coords.length < 2 || !pendingRef.current) return;
-    pendingRef.current = false;
-    const b = L.latLngBounds(route.coords.map((p) => [p.lat, p.lon] as [number, number]));
-    map.fitBounds(b, { padding: [44, 44], maxZoom: 16, animate: true });
-  }, [route, map, pendingRef]);
-  return null;
-}
-
-/** v1.12.10: cámara Waze del mapa grande. Mientras hay navegación activa
- *  sigue el pin con paneo continuo (≈ intervalo entre fixes); mientras el
- *  mapa está ROTADO (≠0°) el arrastre queda deshabilitado - Leaflet no
- *  entiende toques sobre un mapa girado - y se reactiva al volver a norte.
- *  El contenedor crece a 150% al rotar → invalidateSize. */
-function NavCamara({
-  position,
-  navOn,
-  rotado,
-  locateTarget,
-}: {
-  position: LatLng | null;
-  navOn: boolean;
-  rotado: boolean;
-  locateTarget: LatLng | null;
-}) {
-  const map = useMap();
-  const skip = useRef(false);
-  const zoomed = useRef(false);
-
-  useEffect(() => {
-    const onDrag = () => { skip.current = true; };
-    map.on("dragstart", onDrag);
-    return () => { map.off("dragstart", onDrag); };
-  }, [map]);
-
-  // el wrapper crece 100% ↔ 150% al rotar: recalcular el tamaño del lienzo
-  useEffect(() => {
-    map.invalidateSize();
-    const t = setTimeout(() => map.invalidateSize(), 150);
-    return () => clearTimeout(t);
-  }, [rotado, map]);
-
-  useEffect(() => {
-    if (rotado) {
-      map.dragging.disable();
-    } else {
-      map.dragging.enable();
-      zoomed.current = false;
-    }
-  }, [rotado, map]);
-
-  useEffect(() => {
-    if (!navOn || !position || skip.current) return;
-    const zoom = zoomed.current ? map.getZoom() : 17;
-    zoomed.current = true;
-    map.setView([position.lat, position.lon], zoom, { animate: true, duration: 0.9, easeLinearity: 1 });
-  }, [position, navOn, map]);
-
-  useEffect(() => {
-    if (!locateTarget) return;
-    skip.current = false;
-  }, [locateTarget]);
-
-  return null;
-}
+// v1.29.40 - CARTOGRAFÍA UNIFICADA EN MAPLIBRE GL: el lienzo del mapa
+// grande vive en BigMapCanvas (MapLibre GL JS puro). Los antiguos
+// hijos de useMap() (LocateHandler, ClickHandler, RouteFitter,
+// NavCamara, BboxReflector, RutaPublicaLayer, RutaProyectadaLayer,
+// FocusHandler) son ahora efectos de esa componente; el wrapper CSS
+// de rotación y sus hacks de invalidateSize desaparecen: la cámara
+// GL gira el rumbo nativamente (bearing/rotateTo).
 
 // ---- Capas del mapa: 7 menús desplegables (arquitectura GPX +
 //      Paseo Metropolitano, cliente 2026-11-13) ----
@@ -270,84 +151,6 @@ const COLOR_SUB_POI: Record<CapaPunto["sub"], string> = {
 };
 const COLOR_NORMATIVA = "#be123c";
 const COLOR_URBANA = "#7c3aed";
-
-/** Enfoque pedido desde el panel: centrar un punto o encuadrar una ruta. */
-type Focus =
-  | { kind: "punto"; p: LatLng }
-  | { kind: "ruta"; coords: LatLng[] }
-  | { kind: "control30"; coords: LatLng[] }
-  | null;
-
-/** Fase D: refleja el viewport del mapa para las consultas del
- *  catálogo (bbox en columnas del servidor — nunca en el cliente). */
-function BboxReflector({ onMove }: { onMove: (b: BboxMapa) => void }) {
-  const map = useMap();
-  useEffect(() => {
-    const leer = () => {
-      const b = map.getBounds();
-      onMove({ n: b.getNorth(), s: b.getSouth(), e: b.getEast(), o: b.getWest() });
-    };
-    leer();
-    map.on("moveend zoomend", leer);
-    return () => { map.off("moveend zoomend", leer); };
-  }, [map, onMove]);
-  return null;
-}
-
-/** Fase D: dibuja la geometría PROTEGIDA de una ruta pública sobre
- *  el mapa grande (la original jamás llegó al servidor). */
-function RutaPublicaLayer({ sel }: { sel: RutaPublica | null }) {
-  const map = useMap();
-  useEffect(() => {
-    if (!sel) return;
-    const pts = polylineDecode(sel.polyline);
-    const linea = L.polyline(pts.map((p) => [p.lat, p.lon] as [number, number]), { color: "#059669", weight: 5 }).addTo(map);
-    if (sel.inicioAproxLat != null && sel.inicioAproxLon != null) {
-      L.circle([sel.inicioAproxLat, sel.inicioAproxLon], { radius: 150, color: "#059669", weight: 1, fillOpacity: 0.15 }).addTo(map);
-    }
-    if (sel.finAproxLat != null && sel.finAproxLon != null) {
-      L.circle([sel.finAproxLat, sel.finAproxLon], { radius: 150, color: "#059669", weight: 1, fillOpacity: 0.15 }).addTo(map);
-    }
-    map.fitBounds(linea.getBounds(), { padding: [30, 30] });
-    return () => { linea.remove(); map.eachLayer((l) => { if (l instanceof L.Circle) l.remove(); }); };
-  }, [map, sel]);
-  return null;
-}
-
-/** Fase F (v2.1 §8): proyector de la ruta planificada — «Navegar» en
- *  una ficha proyecta aquí la geometría para seguirla pedaleando.
- *  LOCAL = tu copia completa; PÚBLICA = geometría protegida que el
- *  servidor ya entabló. Línea índigo punteada + extremos marcados;
- *  se encuadra al proyectar pero NO persigue al ciclista (el mapa
- *  no se envía solo: misma regla del resto de la app). */
-function RutaProyectadaLayer({ sel }: { sel: RutaProyectada | null }) {
-  const map = useMap();
-  useEffect(() => {
-    if (!sel || sel.coords.length < 2) return;
-    const line = sel.coords.map((c) => [c.lat, c.lon] as [number, number]);
-    const casing = L.polyline(line, { color: "#05070a", weight: 9, opacity: 0.75, interactive: false }).addTo(map);
-    const linea = L.polyline(line, { color: "#6366f1", weight: 5.5, opacity: 0.95, dashArray: "12 8", lineCap: "round", lineJoin: "round" }).addTo(map);
-    const ini = L.circleMarker(line[0], { radius: 7, color: "#fafafa", weight: 2, fillColor: "#22c55e", fillOpacity: 1 }).addTo(map);
-    const fin = L.circleMarker(line[line.length - 1], { radius: 7, color: "#fafafa", weight: 2, fillColor: "#6366f1", fillOpacity: 1 }).addTo(map);
-    map.fitBounds(linea.getBounds(), { padding: [40, 40] });
-    return () => { casing.remove(); linea.remove(); ini.remove(); fin.remove(); };
-  }, [map, sel]);
-  return null;
-}
-
-function FocusHandler({ focus }: { focus: Focus }) {
-  const map = useMap();
-  useEffect(() => {
-    if (!focus) return;
-    if (focus.kind === "punto") {
-      map.flyTo([focus.p.lat, focus.p.lon], Math.max(map.getZoom(), 15.5), { duration: 0.8 });
-    } else if (focus.coords.length > 1) {
-      const b = L.latLngBounds(focus.coords.map((c) => [c.lat, c.lon] as [number, number]));
-      map.fitBounds(b, { padding: [40, 40], maxZoom: 16, animate: true });
-    }
-  }, [focus, map]);
-  return null;
-}
 
 /** Fila de punto dentro de un menú: emoji + nombre + botón para centrar el mapa. */
 function FilaPunto({ p, color, onFocus }: { p: { nombre: string; detalle: string; emoji: string }; color: string; onFocus: () => void }) {
@@ -1113,14 +916,17 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
   // de v1.14.3 (tiles blancos fijos; el filtro nocturno map-dark de
   // globals.css ya estaba retirado).
   const dark = useTemaMapa();
-  // v1.29.37 (pedido del cliente: «debe ser el mismo para ambos, el
-  // de minimap»): base MapLibre GL con el MISMO estilo OpenFreeMap
-  // del minimapa; si OpenFreeMap falla, baseRaster=true y cae al
-  // ráster CARTO de respaldo (y de ahí a OSM France).
-  const [baseRaster, setBaseRaster] = useState(false);
-  const baseLayerRef = useRef<L.TileLayer | null>(null);
-  const tileErrRef = useRef(0);
-  const failoverRef = useRef(false);
+  // v1.29.40 - TODO el lienzo es MapLibre GL (mismo motor del minimapa):
+  // base vectorial OpenFreeMap con failover interno a ráster OSM France
+  // (BigMapCanvas). El chip de atribución solo distingue fase de base.
+  const [basePhase, setBasePhase] = useState<"remote" | "raster">("remote");
+  // Bearing real de la cámara GL (para la brújula externa).
+  const [glBearing, setGlBearing] = useState(0);
+  // Re-render del popup de incidencias tras cada voto local.
+  const [votesVer, setVotesVer] = useState(0);
+  const registraVoto = useCallback((_id: string, _v: IncidentVote) => {
+    setVotesVer((x) => x + 1);
+  }, []);
   const [net, setNet] = useState<Network | null>(null);
   const incidents = useIncidentFeed();
   const [reportMode, setReportMode] = useState(false);
@@ -1237,14 +1043,14 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
     if (!onSetDest || tz.coords.length === 0) return;
     handleSetDest({ name: tz.nombre, position: tz.coords[tz.coords.length - 1] });
   };
-  // Encuadre único de la ruta recién trazada desde el buscador
-  const pendingFitRef = useRef(false);
+  // Encuadre único de la ruta recién trazada desde el buscador:
+  // contador que BigMapCanvas observa (cada +1 encuadra una vez).
+  const [routeFitN, setRouteFitN] = useState(0);
   // v1.12.10: cámara Waze del mapa grande - con navegación activa
   // (destino + ruta + ride grabándose) el mapa gira al rumbo y sigue
   // el pin (la ruta se ve recta, como en Waze). Sin ride: vista libre.
   const navOn = !!(dest && route && route.coords.length > 1 && track.length > 1);
   const { modo: modoCamara, mapBearing, routeBearing, setModo: setModoCamara } = useCamaraRumbo({ activa: navOn, heading, route, position });
-  const rotado = mapBearing !== 0;
   // v1.13.10: la flecha del pin apunta al rumbo de la RUTA si la hay -
   // el mismo rumbo que lleva la cámara (route-first, unificado con el
   // minimapa): en rumbo se ve hacia ARRIBA; course GPS sólo sin ruta.
@@ -1252,26 +1058,11 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
   // Capas del mapa (arquitectura GPX): visibilidad por capa/ruta
   const [capasVis, setCapasVis] = useState<Record<string, boolean>>({ accesos: true, senderos: true, "paseo-met": true, sectores: true });
   const [focus, setFocus] = useState<Focus>(null);
-  const last = track.length > 0 ? track[track.length - 1] : null;
-  // Sin fix aún: el centro por defecto es el parque. Con fix GPS la
-  // vista NO salta sola a tu ubicación (cliente 2026-11-12): la
-  // centras tú con el botón «Centrar en mi ubicación».
-  const center = last ?? position ?? { lat: -33.408, lon: -70.636 };
-  // Mapa nativo (MapLibre Native) o Leaflet en la web
-  // v1.13.5 - NATIVE_MAPS_ENABLED=false: vuelva al modo compatibilidad
-  // (Leaflet ráster), el único con uso comprobado en el WebView del
-  // dispositivo desde v1.3.1. Los intentos de reactivar el nativo en
-  // v1.13.2 (MapLibre 13.7.1/Vulkan) y v1.13.4 (13.7.1-opengl/GL ES)
-  // quedaron negros en el teléfono, igual que el GL JS web desde v1.3.1:
-  // el WebView de ese equipo no dibuja GL de ningún backend. El código
-  // nativo queda dormido; el diagnóstico (Configuración → Acerca de)
-  // reporta la GPU real para un próximo intento con datos.
-  const NATIVE_MAPS_ENABLED = false;
-  const nativeDetected = useMemo(() => isNativeMapPlatform(), []);
-  const [nativeFail, setNativeFail] = useState(false);
-  const nativeMap = NATIVE_MAPS_ENABLED && nativeDetected && !nativeFail;
-  // Ciclovías del cerro para el lienzo nativo (misma regla ≥50%)
-  const cicloFeature = useMemo(() => buildCicloFeature(net), [net]);
+  // Sin fix aún: el centro por defecto es el parque (constante del
+  // lienzo GL). Con fix GPS la vista NO salta sola a tu ubicación
+  // (cliente 2026-11-12): la centras tú con el botón «Centrar en mi
+  // ubicación». v1.29.40 - UN SOLO MOTOR: MapLibre GL en web y APK
+  // (WebView); el rumbo lo gira la cámara GL, igual que el minimapa.
 
   // Red de vías (solo para dibujar las ciclovías del cerro)
   useEffect(() => {
@@ -1363,6 +1154,13 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
     setTimeout(() => setStatus(null), 5000);
   };
 
+  /** Voto de moderación desde el popup GL: aplica y fuerza el
+   *  re-render del popup (votesVer) para reflejar el nuevo estado. */
+  const votoIncidente = useCallback(async (id: string, v: IncidentVote) => {
+    await voteIncident(id, v);
+    registraVoto(id, v);
+  }, [registraVoto]);
+
   const locate = () => {
     if (position) {
       setLocateTarget(position);
@@ -1391,7 +1189,7 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
    *  encuadra entera UNA vez (RouteFitter) y luego la vista queda libre
    *  para el ciclista. Las rutas del velocímetro no se enmarcan. */
   const handleSetDest = (d: NavDest | null) => {
-    if (d) pendingFitRef.current = true;
+    if (d) setRouteFitN((n) => n + 1);
     onSetDest?.(d);
   };
 
@@ -1441,254 +1239,6 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
     }
     setFocus(f);
   };
-
-  /** Marcadores de una capa de puntos con popup (nombre, detalle y «Ruta aquí»). */
-  const puntoMarkers = (pts: CapaPuntoBase[], colorOf: (pt: CapaPuntoBase) => string) =>
-    pts
-      // Items con sinMarcador (control 30 km/h) se listan en la capa pero
-      // no se pintan: su representación son los trazados rojos.
-      .filter((pt) => !pt.sinMarcador)
-      .map((pt) => (
-          <Marker key={pt.id} position={[pt.position.lat, pt.position.lon]} icon={poiIcon(pt.emoji, colorOf(pt), mapBearing)}>
-        <Popup>
-          <div className="min-w-[190px] text-[13px]">
-            <div className="font-semibold mb-0.5">
-              {pt.emoji} {pt.nombre}
-            </div>
-            <div className="text-zinc-600 text-[12px]">{pt.detalle}</div>
-            {onSetDest && (
-              <button
-                onClick={() => handleSetDest({ name: pt.nombre, position: pt.position })}
-                className="mt-1.5 font-medium text-sky-600 hover:underline"
-              >
-                {t("mapa.rutaAqui")}
-              </button>
-            )}
-          </div>
-        </Popup>
-      </Marker>
-    ));
-
-  // Ciclovías: SOLO las que están dentro del cerro (≥50% de sus puntos
-  // dentro del polígono del parque) - el resto se omite por orden.
-  const cicloviaLines = useMemo(() => {
-    if (!net) return null;
-    const out: React.ReactNode[] = [];
-    for (let i = 0; i < net.cicloviaPolylines.length; i++) {
-      const ids = net.cicloviaPolylines[i];
-      if (ids.length < 2) continue;
-      let inside = 0;
-      for (const id of ids) {
-        if (pointInPolygon({ lat: net.nodes[id][0], lon: net.nodes[id][1] }, PARK_POLYGON)) inside++;
-      }
-      if (inside / ids.length < 0.5) continue;
-      out.push(
-        <Polyline
-          key={`cv-${i}`}
-          positions={ids.map((id) => [net.nodes[id][0], net.nodes[id][1]] as [number, number])}
-          pathOptions={{ color: "#10b981", weight: 3.5, opacity: 0.85 }}
-          interactive={false}
-        />
-      );
-    }
-    return out;
-  }, [net]);
-
-  const incidentMarkers = useMemo(
-    () =>
-      incidents.map((inc) => {
-        const tipo = INCIDENT_BY_ID[inc.type] ?? INCIDENT_BY_ID.otro;
-        const fecha = new Date(inc.createdAt).toLocaleString("es-CL", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-        const voto = incidentVoteOf(inc.id);
-        const confirmaciones = inc.confirmCount;
-        const resueltos = inc.resolvedCount;
-        return (
-          <Marker key={inc.id} position={[inc.lat, inc.lon]} icon={incidentIcon(inc.type, mapBearing)}>
-            <Popup>
-              <div className="min-w-[190px] text-[13px]">
-                <div className="font-semibold mb-0.5">
-                  {tipo.emoji} {tipo.label}
-                </div>
-                <div className="text-zinc-600">
-                  {t("mapa.registrada")} <b>{fecha}</b>
-                </div>
-                <div className="text-zinc-600">
-                  {t("mapa.reporto")} {pinEmoji(inc.authorPin)} {inc.username}
-                  {inc.localOnly ? ` ${t("mapa.soloLocal")}` : ""}
-                </div>
-                {inc.note && <div className="mt-1 italic">“{inc.note}”</div>}
-                {!inc.mine && (confirmaciones > 0 || resueltos > 0) && (
-                  <div className="mt-1 text-[11.5px] text-zinc-600">
-                    {confirmaciones > 0 && <span>✔ {t("mapa.confirman", confirmaciones)} · </span>}
-                    {resueltos > 0 && <span>✓ {t("mapa.loResolvieron", resueltos)}</span>}
-                  </div>
-                )}
-                {!inc.mine && (
-                  <div className="mt-2 flex items-center gap-3">
-                    {voto === "confirm" ? (
-                      <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
-                        <Check className="h-3.5 w-3.5" /> {t("mapa.confirmada")}
-                      </span>
-                    ) : (
-                      <button
-                        onClick={() => void voteIncident(inc.id, "confirm")}
-                        className="inline-flex items-center gap-1 font-medium text-emerald-600 hover:underline dark:text-emerald-400"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" /> {t("mapa.sigueAhi")}
-                      </button>
-                    )}
-                    {voto === "resolved" ? (
-                      <span className="inline-flex items-center gap-1 font-medium text-zinc-500">
-                        <Check className="h-3.5 w-3.5" /> {t("mapa.resuelta")}
-                      </span>
-                    ) : (
-                      <button
-                        onClick={() => void voteIncident(inc.id, "resolved")}
-                        className="inline-flex items-center gap-1 text-zinc-600 font-medium hover:underline dark:text-zinc-400"
-                      >
-                        <Check className="h-3.5 w-3.5" /> {t("mapa.yaResuelto")}
-                      </button>
-                    )}
-                    {/* v1.13.14: denuncia UGC - el popup ya no vuelve a
-                        ofrecerse (la incidencia sale del feed local). */}
-                    {voto !== "resolved" && (
-                      <button
-                        onClick={() => void reportarIncidente(inc)}
-                        className="inline-flex items-center gap-1 text-zinc-500 font-medium hover:underline dark:text-zinc-400"
-                        title={t("mapa.reportarTitulo")}
-                      >
-                        <Flag className="h-3.5 w-3.5" /> {t("mapa.reportar")}
-                      </button>
-                    )}
-                  </div>
-                )}
-                {inc.mine && (
-                  <div className="mt-2 flex items-center gap-3">
-                    <button
-                      onClick={() => void enviarAParquemet(inc)}
-                      className="inline-flex items-center gap-1 font-medium text-emerald-600 hover:underline dark:text-emerald-400"
-                    >
-                      <Share2 className="h-3.5 w-3.5" /> {t("rep.enviarParquemet")}
-                    </button>
-                    <button
-                      onClick={() => deleteIncident(inc)}
-                      className="inline-flex items-center gap-1 text-red-600 font-medium hover:underline"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> {t("mapa.eliminar")}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </Popup>
-          </Marker>
-        );
-      }),
-
-    [incidents, userPin, lang]
-  );
-
-  // ---- Mapa NATIVO (MapLibre Native): UI HTML alrededor del lienzo ----
-  if (nativeMap) {
-    return (
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-end gap-1.5">
-          <button
-            onClick={locate}
-            aria-label={t("mapa.localizarme")}
-            title={t("mapa.centrarUbicacion")}
-            className="h-10 w-10 rounded-lg bg-background border border-border text-foreground flex items-center justify-center"
-          >
-            <Crosshair className="h-5 w-5" />
-          </button>
-          <button
-            onClick={() => setReportMode((v) => !v)}
-            aria-label={t("mapa.reportarAria")}
-            title={t("mapa.reportarTitle")}
-            className={`h-10 w-10 rounded-lg border flex items-center justify-center ${
-              reportMode ? "bg-amber-500 border-amber-300 text-zinc-950" : "bg-background border-border text-foreground"
-            }`}
-          >
-            <AlertTriangle className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* SOLO el lienzo nativo dentro del contenedor */}
-        <div className="rounded-xl overflow-hidden border border-border h-[56vh] min-h-[420px] relative z-0">
-          <NativeMapCanvas
-            id="bigmap"
-            mode="flat"
-            position={position}
-            heading={heading}
-            track={track}
-            accuracyM={accuracyM}
-            onRoute={!!route && route.coords.length > 1}
-            route={route}
-            nearestIdx={null}
-            remainingM={route?.distanceM ?? 0}
-            nextStep={null}
-            dest={dest ? dest.position : null}
-            pickMode={reportMode}
-            onPick={setPending}
-            userPin={userPin}
-            incidents={incidents}
-            locateTarget={locateTarget}
-            cicloFeature={cicloFeature}
-            onUnavailable={() => setNativeFail(true)}
-          />
-          {/* Atribución ODbL (v1.13.2): el MapView nativo es fullscreen bajo
-              el backdrop, así que su atribución interna queda bajo la UI.
-              La exigida por la ODbL va FIJA aquí, como en la web. */}
-          <div
-            className="absolute bottom-0 right-0 z-[800] rounded-tl-md bg-white/85 px-1.5 py-0.5 text-[10px] leading-tight text-zinc-800"
-            style={{ pointerEvents: "none" }}
-          >
-            {baseRaster ? (
-              <>
-                &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>OpenStreetMap</a> contributors ·{" "}
-                <a href="https://carto.com/attributions" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>CARTO</a>
-              </>
-            ) : (
-              // v1.29.37: la misma atribución del minimapa («OpenFreeMap
-              // © OpenMapTiles Data from OpenStreetMap»).
-              <>
-                <a href="https://openfreemap.org/" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>OpenFreeMap</a> &copy;{" "}
-                <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>OpenMapTiles</a> · Data from{" "}
-                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>OpenStreetMap</a>
-              </>
-            )}
-            {" "}·{" "}
-            <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>
-              ODbL
-            </a>
-          </div>
-        </div>
-
-        {(status || pending) && (
-          <IncidentSheet
-            className="rounded-lg bg-background border border-amber-600/70 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
-            pending={pending}
-            status={status}
-            onType={reportIncident}
-            onCancel={() => setPending(null)}
-          />
-        )}
-
-        {reportMode && !pending && <p className="text-xs text-amber-700/90 dark:text-amber-300/90">{t("mapa.reportarHint")}</p>}
-
-        <MapLegend className="rounded-lg bg-background border border-border px-3 py-2 text-[11px] text-foreground/90 space-y-1" />
-
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          {t("mapa.nativoNota")}
-        </p>
-      </div>
-    );
-  }
 
   return (
     <div className="relative min-h-0 w-full flex-1" data-testid="mapa-explorar">
@@ -1764,435 +1314,45 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
       {/* Mapa a pantalla completa (bajo header y barra inferior): 72 px
           cubre la altura real del nav inferior (~69 px) + 3 px de aire. */}
       <div className="absolute inset-x-0 top-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-0">
-        {/* v1.12.10: wrapper de rotación estilo Waze - en navegación el
-            mapa gira al rumbo (al 150% para no mostrar esquinas vacías);
-            los controles flotantes, fuera del wrapper, quedan fijos. */}
+        {/* v1.29.40 - lienzo MapLibre GL (mismo motor que el minimapa):
+            cámara GL nativa para el rumbo (sin wrapper CSS de rotación,
+            sin 150% ni invalidateSize) y toda la cartografía como
+            fuentes/capas GeoJSON del estilo. La atribución ODbL sigue
+            FIJA fuera del lienzo (v1.13.1, queja del cliente). */}
         <div
-          style={{
-            position: "absolute",
-            left: rotado ? "-25%" : 0,
-            top: rotado ? "-25%" : 0,
-            width: rotado ? "150%" : "100%",
-            height: rotado ? "150%" : "100%",
-            transform: rotado ? `rotate(${-mapBearing}deg)` : undefined,
-            transition: rotado ? "transform 0.25s linear" : undefined,
-            willChange: rotado ? "transform" : undefined,
-          }}
+          className={`absolute inset-0 bg-background ${reportMode ? "cursor-crosshair" : ""}`}
+          data-testid="mapa-explorar-gl"
         >
-        <MapContainer
-          center={[center.lat, center.lon]}
-          zoom={14}
-          zoomControl={false}
-          scrollWheelZoom
-          className={`h-full w-full bg-background ${reportMode ? "cursor-crosshair" : ""}`}
-          // v1.13.1: sin control de Leaflet (vivía dentro del wrapper
-          // rotado y desaparecía al girar); la atribución exigida por la
-          // ODbL va FIJA fuera del wrapper, igual en web y APK.
-          attributionControl={false}
-        >
-          {baseRaster ? (
-            <TileLayer
-              ref={baseLayerRef}
-              // Respaldo (v1.29.37): ráster CARTO solo si OpenFreeMap
-              // falló; después OSM France tras 8 errores de tile
-              // (peor es quedarse sin mapa).
-              eventHandlers={{
-                tileerror: () => {
-                  const layer = baseLayerRef.current;
-                  if (!layer) return;
-                  tileErrRef.current += 1;
-                  if (!failoverRef.current && tileErrRef.current >= 8) {
-                    failoverRef.current = true;
-                    layer.setUrl(OSM_FRANCE_URL);
-                  }
-                },
-              }}
-              url={cartoTileUrl(dark)}
-              subdomains={CARTO_SUBDOMAINS}
-              attribution={CARTO_ATTR}
-              maxZoom={19}
-            />
-          ) : (
-            // v1.29.37: MapLibre GL con el MISMO estilo vectorial
-            // OpenFreeMap (positron/dark) del minimapa web y del APK.
-            <GlBaseLayer dark={dark} onFallback={() => setBaseRaster(true)} />
-          )}
-
-          {/* Límite del parque */}
-          <Polygon
-            positions={PARK_POLYGON.map((p) => [p.lat, p.lon])}
-            pathOptions={{ color: "#34d399", weight: 2, fillColor: "#10b981", fillOpacity: 0.08 }}
-          />
-
-          {/* Capa Sectores de emergencia (cliente 2026-11-17): división
-              orientativa del parque por sector municipal, destacada por
-              color con el teléfono de contacto de cada patrulla. */}
-          {capasVis["sectores"] &&
-            SECTORES_EMERGENCIA.map((sec) => (
-              <Polygon
-                key={sec.id}
-                positions={sec.polygon.map((p) => [p.lat, p.lon])}
-                pathOptions={{ color: sec.color, weight: 2, dashArray: "6 4", fillColor: sec.color, fillOpacity: 0.14 }}
-              >
-                <Tooltip direction="top" offset={[0, -6]}>
-                  <span className="text-xs font-medium">
-                    {sec.emoji} {sec.nombre} · {t(sec.sectorKey)} · {sec.telefono}
-                  </span>
-                </Tooltip>
-              </Polygon>
-            ))}
-
-          {/* Zonas de riesgo */}
-          {RISK_ZONES.map((z) => (
-            <Circle
-              key={z.id}
-              center={[z.position.lat, z.position.lon]}
-              radius={z.radiusM}
-              pathOptions={{ color: "#f59e0b", weight: 1.5, fillColor: "#f59e0b", fillOpacity: 0.15 }}
-            >
-              <Tooltip direction="top" offset={[0, -6]}>
-                <span className="text-xs font-medium">⚠ {z.name}</span>
-              </Tooltip>
-              <Popup minWidth={215}>
-                <div className="text-[11.5px] leading-snug">
-                  <p className="font-semibold">⚠ {z.name}</p>
-                  <p className="mt-1">
-                    <b>{t("geo.categoria")}:</b> {t("geo.cat.SAFETY")}
-                  </p>
-                  {z.trazabilidad && (
-                    <>
-                      <p>
-                        <b>{t("geo.fuente")}:</b> {z.trazabilidad.source}
-                      </p>
-                      <p>
-                        <b>{t("geo.verificado")}:</b> {z.trazabilidad.updated_at}
-                      </p>
-                      <p>
-                        <b>{t("geo.confianza")}:</b> {z.trazabilidad.confidence_level}
-                      </p>
-                      {z.trazabilidad.vigencia && (
-                        <p>
-                          <b>{t("geo.vigencia")}:</b> {z.trazabilidad.vigencia}
-                        </p>
-                      )}
-                    </>
-                  )}
-                  <p className="mt-1.5 opacity-75">{t("geo.orientativo")}</p>
-                </div>
-              </Popup>
-            </Circle>
-          ))}
-
-          {/* Capa Accesos: los 4 autorizados para ingreso en bicicleta
-              (normativa Parquemet) - el resto de accesos no se dibuja. */}
-          {capasVis["accesos"] &&
-            CAPA_ACCESOS.map((a) => (
-              <CircleMarker
-                key={a.id}
-                center={[a.position.lat, a.position.lon]}
-                radius={7}
-                pathOptions={{ color: "#34d399", weight: 2.5, fillColor: "#065f46", fillOpacity: 0.95 }}
-              >
-                <Tooltip direction="top" offset={[0, -6]}>
-                  <span className="text-xs font-medium">🚴 {a.nombre} · {t("mapa.accesoCiclistas")}</span>
-                </Tooltip>
-              </CircleMarker>
-            ))}
-
-          {/* Capa Rutas: trazados predefinidos (pavimento azul · MTB naranja
-              punteado) con casing oscuro para leerse sobre cualquier fondo,
-              y bandera VERDE en el punto de inicio de cada ruta (cliente
-              2026-11-15: «para identificar bien en el mapa el punto de
-              partida»). */}
-          {CAPA_RUTAS.filter((r) => capasVis[r.id]).map((r) => {
-            const tr = rutaTrazado(r);
-            if (tr.coords.length < 2) return null;
-            const path = tr.coords.map((c) => [c.lat, c.lon] as [number, number]);
-            return (
-              <Fragment key={r.id}>
-                <Marker position={[tr.coords[0].lat, tr.coords[0].lon]} icon={banderaInicioIcon(mapBearing)}>
-                  <Tooltip direction="top" offset={[0, -8]}>
-                    <span className="text-xs font-medium">{t("mapa.inicioRuta", r.nombre)}</span>
-                  </Tooltip>
-                </Marker>
-                <Polyline positions={path} pathOptions={{ color: "#05070a", weight: 9, opacity: 0.75 }} interactive={false} />
-                <Polyline
-                  positions={path}
-                  pathOptions={{
-                    color: r.color,
-                    weight: 5,
-                    opacity: 0.95,
-                    dashArray: r.tipo === "mtb" ? "10 8" : undefined,
-                    lineCap: "round",
-                    lineJoin: "round",
-                  }}
-                >
-                  <Tooltip direction="top">
-                    <span className="text-xs font-medium">
-                      {r.emoji} {r.nombre} · {tr.distKm.toFixed(1)} km
-                    </span>
-                  </Tooltip>
-                </Polyline>
-              </Fragment>
-            );
-          })}
-
-          {/* Capas de puntos: Puntos de Interés · Normativa y Seguridad · Conexión Urbana */}
-          {capasVis["pois"] && puntoMarkers(CAPA_POIS, (p) => COLOR_SUB_POI[(p as CapaPunto).sub])}
-          {capasVis["normativa"] && puntoMarkers(CAPA_NORMATIVA, () => COLOR_NORMATIVA)}
-          {capasVis["urbana"] && puntoMarkers(CAPA_URBANA, () => COLOR_URBANA)}
-
-          {/* Bajadas con control de velocidad 30 km/h (Normativa y Seguridad):
-              al marcar la capa se pintan los 3 corredores en rojo
-              (cliente 2026-11-13: «al marcar pintar trazado en rojo y que
-              se vean los 3»). */}
-          {capasVis["normativa"] &&
-            BAJADAS_30.map((b) => {
-              if (b.coords.length < 2) return null;
-              const path = b.coords.map((c) => [c.lat, c.lon] as [number, number]);
-              return (
-                <Fragment key={b.id}>
-                  <Polyline positions={path} pathOptions={{ color: "#450a0a", weight: 8.5, opacity: 0.7 }} interactive={false} />
-                  <Polyline
-                    positions={path}
-                    pathOptions={{ color: "#dc2626", weight: 4.5, opacity: 0.95, lineCap: "round", lineJoin: "round" }}
-                  >
-                    <Tooltip direction="top">
-                      <span className="text-xs font-medium">{t("mapa.bajada30Tooltip", b.nombre, b.distKm.toFixed(1))}</span>
-                    </Tooltip>
-                  </Polyline>
-                </Fragment>
-              );
-            })}
-
-          {/* Senderos peatonales (cliente 2026-11-13: «para tenerlos verlos
-              pero no para ruta»): línea café punteada, informativa - NINGÚN
-              ruteo los usa (SEND_PEATONALES_BLOCK en senderos.ts). */}
-          {capasVis["senderos"] &&
-            CAPA_SENDEROS_PEATONALES.map((s) => {
-              if (s.coords.length < 2) return null;
-              return (
-                <Polyline
-                  key={`sp-${s.id}`}
-                  positions={s.coords.map((c) => [c.lat, c.lon] as [number, number])}
-                  pathOptions={{ color: "#92400e", weight: 3, opacity: 0.85, dashArray: "3 8", lineCap: "round" }}
-                >
-                  <Tooltip direction="top">
-                    <span className="text-xs font-medium">{t("mapa.peatonal", s.nombre)}</span>
-                  </Tooltip>
-                </Polyline>
-              );
-            })}
-
-          {/* Paseo Metropolitano (cliente 2026-11-13: nueva categoría
-              para los tramos mixtos peatón+bici del anillo): línea teal
-              de guion-punto, datos en su propia variable
-              (paseoMetropolitano.ts) - informativa, el ruteo no cambia. */}
-          {capasVis["paseo-met"] &&
-            CAPA_PASEO_METROPOLITANO.map((pm) => {
-              if (pm.coords.length < 2) return null;
-              return (
-                <Polyline
-                  key={`pm-${pm.id}`}
-                  positions={pm.coords.map((c) => [c.lat, c.lon] as [number, number])}
-                  pathOptions={{ color: "#0d9488", weight: 4, opacity: 0.9, dashArray: "14 7 3 7", lineCap: "round" }}
-                >
-                  <Tooltip direction="top">
-                    <span className="text-xs font-medium">{t("mapa.paseoTooltip", pm.nombre, pm.largoKm.toLocaleString("es-CL"))}</span>
-                  </Tooltip>
-                </Polyline>
-              );
-            })}
-
-          {/* Ciclovías (solo interior del parque) */}
-          {cicloviaLines}
-
-          {/* Ruta elegida: completa, partida por condición - violeta =
-              ciclovía · blanco = vía compartida - con casing oscuro */}
-          {route && route.coords.length > 1 && (
-            <>
-              <Polyline
-                positions={route.coords.map((p) => [p.lat, p.lon] as [number, number])}
-                pathOptions={{ color: "#05070a", weight: 10, opacity: 0.8 }}
-                interactive={false}
-              />
-              {groupSegments(route.coords, route.flags, 0, route.coords.length - 2).map((g, i) => (
-                <Polyline
-                  key={`seg-${i}`}
-                  positions={g.coords.map((p) => [p.lat, p.lon] as [number, number])}
-                  pathOptions={{
-                    color: g.ciclovia ? "#a855f7" : "#f4f4f5",
-                    weight: g.ciclovia ? 6.5 : 5.5,
-                    opacity: 0.98,
-                    lineCap: "round",
-                    lineJoin: "round",
-                  }}
-                  interactive={false}
-                />
-              ))}
-              {/* inicio de la ruta (mi ubicación al trazar) */}
-              <CircleMarker
-                center={[route.coords[0].lat, route.coords[0].lon]}
-                radius={6}
-                pathOptions={{ color: "#fafafa", weight: 2.5, fillColor: "#22c55e", fillOpacity: 1 }}
-                interactive={false}
-              />
-            </>
-          )}
-          {dest && <Marker position={[dest.position.lat, dest.position.lon]} icon={flagIcon(mapBearing)} interactive={false} />}
-
-          {/* v1.13.15 - Creador de trazados: vista previa de la línea que
-              acaba de trazar el motor (o del GPX importado) y los puntos
-              elegidos (inicio verde, fin rojo). */}
-          {trazar.preview && trazar.preview.coords.length > 1 && (
-            <>
-              <Polyline
-                positions={trazar.preview.coords.map((p) => [p.lat, p.lon] as [number, number])}
-                pathOptions={{ color: "#05070a", weight: 9, opacity: 0.8 }}
-                interactive={false}
-              />
-              <Polyline
-                positions={trazar.preview.coords.map((p) => [p.lat, p.lon] as [number, number])}
-                pathOptions={{
-                  color: trazar.preview!.kind === "ruta" ? "#f97316" : "#06b6d4",
-                  weight: 5.5,
-                  opacity: 0.98,
-                  lineCap: "round",
-                  lineJoin: "round",
-                }}
-                interactive={false}
-              />
-            </>
-          )}
-          {trazar.picks.map((p, i) => (
-            <CircleMarker
-              key={`tpick-${i}`}
-              center={[p.lat, p.lon]}
-              radius={7}
-              pathOptions={{ color: "#fafafa", weight: 2.5, fillColor: i === 0 ? "#22c55e" : "#ef4444", fillOpacity: 1 }}
-              interactive={false}
-            />
-          ))}
-
-          {/* Fase B - Editor de rutas: línea en construcción (violeta,
-              casing negro), waypoints como puntos y POIs como pins. */}
-          {editor.activo && editor.coords.length > 1 && (
-            <>
-              <Polyline
-                positions={editor.coords.map((p) => [p.lat, p.lon] as [number, number])}
-                pathOptions={{ color: "#05070a", weight: 9, opacity: 0.8 }}
-                interactive={false}
-              />
-              <Polyline
-                positions={editor.coords.map((p) => [p.lat, p.lon] as [number, number])}
-                pathOptions={{ color: "#8b5cf6", weight: 5.5, opacity: 0.98, lineCap: "round", lineJoin: "round" }}
-                interactive={false}
-              />
-            </>
-          )}
-          {editor.activo &&
-            editor.waypoints.map((p, i) => (
-              <CircleMarker
-                key={`wpick-${i}`}
-                center={[p.lat, p.lon]}
-                radius={6}
-                pathOptions={{ color: "#fafafa", weight: 2, fillColor: i === 0 ? "#22c55e" : "#8b5cf6", fillOpacity: 1 }}
-                interactive={false}
-              />
-            ))}
-          {editor.activo &&
-            editor.pois.map((p) => (
-              <Marker key={p.id} position={[p.lat, p.lon]} icon={L.divIcon({ className: "", html: `<div style="font-size:18px;line-height:1">📍</div>`, iconSize: [18, 18], iconAnchor: [9, 16] })} />
-            ))}
-
-          {/* v1.13.15 - Mis trazados guardados: rutas (naranja sólido) y
-              segmentos (cian punteado, los que corren en estadísticas). */}
-          {verTrazas &&
-            trazas.map((tz) => {
-              if (tz.coords.length < 2) return null;
-              const line = tz.coords.map((c) => [c.lat, c.lon] as [number, number]);
-              const sel = trazaSel === tz.id;
-              return (
-                <Fragment key={`tz-${tz.id}`}>
-                  <Polyline positions={line} pathOptions={{ color: "#05070a", weight: 7.5, opacity: sel ? 0.9 : 0.5 }} interactive={false} />
-                  <Polyline
-                    positions={line}
-                    pathOptions={{
-                      color: tz.kind === "ruta" ? "#fb923c" : "#22d3ee",
-                      weight: sel ? 5 : 4,
-                      opacity: 0.95,
-                      dashArray: tz.kind === "segmento" ? "10 7" : undefined,
-                      lineCap: "round",
-                      lineJoin: "round",
-                    }}
-                  >
-                    <Tooltip direction="top">
-                      <span className="text-xs font-medium">
-                        {tz.kind === "ruta" ? "🛣️" : "🏁"} {tz.nombre} · {tz.distKm.toFixed(1)} km
-                      </span>
-                    </Tooltip>
-                  </Polyline>
-                </Fragment>
-              );
-            })}
-
-          {/* Recorrido del ride */}
-          {track.length > 1 && (
-            <Polyline positions={track.map((p) => [p.lat, p.lon])} pathOptions={{ color: "#a3e635", weight: 4, opacity: 0.9 }} />
-          )}
-
-          {/* Incidencias */}
-          {incidentMarkers}
-
-          {/* Marcadores personales (Pro) */}
-          {marks.map((m) => (
-            <Marker key={m.id} position={[m.lat, m.lon]} icon={markIcon(mapBearing)}>
-              <Popup>
-                <div className="min-w-[170px] text-[13px]">
-                  <div className="font-semibold mb-1">📍 {m.name}</div>
-                  <div className="flex gap-3">
-                    {onSetDest && (
-                      <button
-                        onClick={() => handleSetDest({ name: m.name, position: { lat: m.lat, lon: m.lon } })}
-                        className="font-medium text-sky-600 hover:underline"
-                      >
-                        {t("mapa.rutaAqui")}
-                      </button>
-                    )}
-                    <button
-                      onClick={() => removeMark(m.id)}
-                      className="font-medium text-red-600 hover:underline"
-                    >
-                      {t("mapa.eliminar")}
-                    </button>
-                  </div>
-                </div>
-              </Popup>
-            </Marker>
-          ))}
-
-          {/* Posición actual con pin personal (flecha si es el clásico) */}
-          {position && (
-            <>
-              {accuracyM !== null && accuracyM < 100 && (
-                <Circle
-                  center={[position.lat, position.lon]}
-                  radius={accuracyM}
-                  pathOptions={{ color: "#ffffff", weight: 1, fillColor: "#ffffff", fillOpacity: 0.08 }}
-                />
-              )}
-              {/* v1.13.12: mapBearing=0 - el wrapper CSS (v1.12.10) ya gira los
-                  markers -B; el svg del puck lleva el rumbo crudo (rumboPin - 0). */}
-              <Marker position={[position.lat, position.lon]} icon={userPinIcon(userPin ?? DEFAULT_PIN, rumboPin, 0)} zIndexOffset={500} />
-            </>
-          )}
-
-          <RouteFitter route={route} pendingRef={pendingFitRef} />
-          <NavCamara position={position} navOn={navOn} rotado={rotado} locateTarget={locateTarget} />
-          <FocusHandler focus={focus} />
-          <LocateHandler target={locateTarget} />
-          <ClickHandler
-            enabled={reportMode || trazar.modo !== null || editor.activo}
+          <BigMapCanvas
+            position={position}
+            accuracyM={accuracyM}
+            userPin={userPin}
+            route={route}
+            dest={dest}
+            track={track}
+            incidents={incidents}
+            marks={marks}
+            net={net}
+            capasVis={capasVis}
+            trazas={trazas}
+            verTrazas={verTrazas}
+            trazaSel={trazaSel}
+            navOn={navOn}
+            mapBearing={mapBearing}
+            rumboPin={rumboPin}
+            onBearingReport={setGlBearing}
+            locateTarget={locateTarget}
+            focus={focus}
+            rutaPublicaSel={rutaPublicaSel}
+            proyectada={proyectada}
+            routeFitN={routeFitN}
+            trazarPreview={trazar.preview}
+            trazarPicks={trazar.picks}
+            editorActivo={editor.activo}
+            editorCoords={editor.coords}
+            editorWaypoints={editor.waypoints}
+            editorPois={editor.pois}
+            pickEnabled={reportMode || trazar.modo !== null || editor.activo}
             onPick={(p) => {
               // El creador de trazados tiene prioridad sobre el reporte:
               // su botón sigue activo, pero el tap alimenta el trazado.
@@ -2200,11 +1360,17 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
               else if (editor.activo) editor.pick(p);
               else setPending(p);
             }}
+            onBbox={(b) => { bboxRef.current = b; }}
+            onSetDest={handleSetDest}
+            onRemoveMark={removeMark}
+            onVoteIncidente={votoIncidente}
+            onDeleteIncidente={(inc) => void deleteIncident(inc)}
+            onShareIncidente={(inc) => void enviarAParquemet(inc)}
+            onReportIncidente={(inc) => void reportarIncidente(inc)}
+            votesVer={votesVer}
+            lang={lang}
+            dark={dark}
           />
-          <BboxReflector onMove={(b) => { bboxRef.current = b; }} />
-          <RutaPublicaLayer sel={rutaPublicaSel} />
-          <RutaProyectadaLayer sel={proyectada} />
-        </MapContainer>
         </div>
 
         {/* Atribución OSM (v1.13.1): FIJA fuera del wrapper rotado - la
@@ -2214,7 +1380,8 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
           className="absolute bottom-0 right-0 z-[600] rounded-tl-md bg-white/85 px-1.5 py-0.5 text-[10px] leading-tight text-zinc-800 dark:bg-zinc-900/85 dark:text-zinc-300"
           style={{ pointerEvents: "none" }}
         >
-          {baseRaster ? (
+          {basePhase === "raster" ? (
+            // Failover activo: la base es ráster OSM France (navStyle).
             <>
               &copy;{" "}
               <a
@@ -2226,16 +1393,7 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
               >
                 OpenStreetMap
               </a>{" "}
-              contributors ·{" "}
-              <a
-                href="https://carto.com/attributions"
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-                style={{ pointerEvents: "auto" }}
-              >
-                CARTO
-              </a>
+              contributors
             </>
           ) : (
             // v1.29.37: la misma atribución del minimapa («OpenFreeMap
@@ -2340,14 +1498,14 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
           >
             <PencilRuler className="h-5 w-5" />
           </button>
-          {(rotado || modoCamara === "rumbo") && (
+          {(navOn || Math.round(glBearing) !== 0) && (
             <button
               onClick={() => setModoCamara(modoCamara === "rumbo" ? "norte" : "rumbo")}
               aria-label={modoCamara === "rumbo" ? t("mapa.rumboAria") : t("mapa.norteAria")}
               title={modoCamara === "rumbo" ? t("mapa.rumboTitle") : t("mapa.norteTitle")}
               className="relative h-10 w-10 rounded-lg bg-background/90 border border-border text-foreground flex items-center justify-center hover:border-emerald-500 shadow-md"
             >
-              <svg width="22" height="22" viewBox="0 0 24 24" style={{ transform: `rotate(${-Math.round(mapBearing)}deg)`, transition: "transform 0.45s ease-out" }} aria-hidden>
+              <svg width="22" height="22" viewBox="0 0 24 24" style={{ transform: `rotate(${-Math.round(glBearing)}deg)`, transition: "transform 0.45s ease-out" }} aria-hidden>
                 <path d="M12 2.5 L15.5 12 L12 10.2 L8.5 12 Z" fill="#ef4444" />
                 <path d="M12 21.5 L8.5 12 L12 13.8 L15.5 12 Z" fill="#71717a" />
                 <circle cx="12" cy="12" r="1.4" fill="#09090b" />
@@ -2457,4 +1615,3 @@ export default function MapView({ track, position, accuracyM, heading, userPin, 
   );
 }
 
-export { L };

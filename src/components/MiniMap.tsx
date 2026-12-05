@@ -13,30 +13,28 @@
 // · Franja inferior: restante + llegada + subida acumulada (altitud
 //   GPS del ride). SIN velocímetro: la velocidad vive en el
 //   velocímetro principal, aparte.
-// · Brújula: Track Up (girado al rumbo) ↔ Norte arriba, en web y
-//   en el lienzo nativo; Leaflet ya la traía.
+// · Brújula: Track Up (girado al rumbo) ↔ Norte arriba (cámara GL).
 // · Pin de posición = elegido por el usuario (o flecha clásica).
-// · Si el WebView no soporta WebGL: Leaflet ráster, sin romper la UI.
+// v1.29.40 - CARTOGRAFÍA UNIFICADA EN MAPLIBRE GL: el mismo lienzo
+// GL JS corre en web y en el APK (WebView). LeafletNav (ráster)
+// y el lienzo nativo MapLibre Native quedaron fuera: un solo
+// motor, una sola cámara, cero divergencia entre plataformas.
 // ============================================================
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
-import { setWorkerUrl } from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-// El bundler rompe la resolución automática del worker (import.meta.url),
-// así que lo servimos nosotros: public/maplibre-gl-worker.mjs - mismo
-// archivo incluido en el APK como asset.
-setWorkerUrl("/maplibre-gl-worker.mjs?v=6.16.0");
+// Worker del GL + estilos base: configuración única compartida.
+import "@/lib/maplibreWorker";
 import { Crosshair, Plus, Route as RouteIcon, TriangleAlert, X, Phone } from "lucide-react";
 import { apiUrl } from "@/lib/backend";
 import { GATES, PARK_POLYGON, RISK_ZONES, type LatLng } from "@/lib/park";
 import { MINIMAP_ACCESOS } from "@/lib/mapLayers";
-import { DEFAULT_PIN, PINS, type PinId } from "@/lib/pins";
-import { INCIDENT_BY_ID } from "@/lib/incidents";
+import { DEFAULT_PIN } from "@/lib/pins";
 import { circlePolygon, navStyle, OSM_ORG_FALLBACK_TILES } from "@/lib/navStyle";
-import { fetchCachedStyle, ofmStyleUrl } from "@/lib/baseMap";
+import { ofmStyleUrl } from "@/lib/baseMap";
 import { useTemaMapa } from "@/hooks/useTemaMapa";
 import { haversineM, routeProgress, streetAt, streetOfStep } from "@/lib/routing";
 import { bearingOf, buildRouteFeatures, lineFeat, polyFeat, toFc, NAV_PITCH } from "@/lib/navCanvasLogic";
@@ -45,10 +43,7 @@ import { INCIDENT_TYPES, type IncidentTypeId } from "@/lib/incidents";
 import { addIncident, loadLocalIncidents, saveLocalIncidents, useIncidentFeed, type IncidentItem } from "@/hooks/useIncidentFeed";
 import type { NavEngine } from "@/hooks/useNavEngine";
 import type { RouteStep } from "@/lib/routing";
-import { isNativeMapPlatform } from "@/lib/nativeMapBridge";
-import NativeMapCanvas from "@/components/NativeMapCanvas";
-import LeafletNav from "@/components/LeafletNav";
-import { isNativeApp } from "@/lib/rideNative";
+import { puckEl as buildPuck, flagEl as buildFlagEl, badgeEl as buildBadgeEl, miniIncidentEl as buildIncidentEl } from "@/lib/glIcons";
 import { t, useLang } from "@/lib/i18n";
 
 // ⚠️ [lng, lat] - MapLibre espera longitud PRIMERO. Antes estaba
@@ -178,59 +173,6 @@ function makeChevronImage(): ImageData {
   ctx.lineTo(34, 31);
   ctx.stroke();
   return ctx.getImageData(0, 0, 48, 48);
-}
-
-/** Elemento DOM del pin del usuario (flecha o burbuja del pin elegido). */
-function buildPuck(pinId: string | undefined): { el: HTMLElement; arrow: HTMLElement | null } {
-  const p = PINS[(pinId ?? DEFAULT_PIN) as PinId] ?? PINS[DEFAULT_PIN as PinId];
-  const wrap = document.createElement("div");
-  wrap.className = "c30-puck";
-  if (p.id === DEFAULT_PIN) {
-    wrap.innerHTML = `<div class="c30-puck-pulse"></div>
-      <div class="c30-puck-arrow-wrap" style="width:38px;height:38px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.7));">
-        <svg width="38" height="38" viewBox="0 0 34 34">
-          <circle cx="17" cy="17" r="12.5" fill="${p.color}" stroke="#fafafa" stroke-width="3"/>
-          <path d="M17 9 L21.5 19.5 L17 17.2 L12.5 19.5 Z" fill="#09090b"/>
-        </svg>
-      </div>`;
-    const arrow = wrap.querySelector(".c30-puck-arrow-wrap") as HTMLElement;
-    return { el: wrap, arrow };
-  }
-  wrap.innerHTML = `<div class="c30-puck-pulse"></div>
-    <div style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9999px 9999px 9999px 4px;background:${p.color};border:3px solid #fafafa;box-shadow:0 2px 8px rgba(0,0,0,.65);font-size:17px;line-height:1;">${p.emoji}</div>`;
-  return { el: wrap, arrow: null };
-}
-
-function buildFlagEl(): HTMLElement {
-  const d = document.createElement("div");
-  d.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9999px;background:#0ea5e9;border:2.5px solid #fafafa;box-shadow:0 2px 10px rgba(0,0,0,.7);font-size:14px;line-height:1;">🏁</div>`;
-  return d.firstChild as HTMLElement;
-}
-
-function buildBadgeEl(icon: RouteStep["icon"]): HTMLElement {
-  const stroke = `stroke="#09090b" stroke-width="15" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
-  let inner: string;
-  if (icon === "left") {
-    inner = `<path d="M64 84 L64 58 Q64 38 44 38 L30 38" ${stroke}/><path d="M40 18 L12 38 L40 58 Z" fill="#09090b"/>`;
-  } else if (icon === "right") {
-    inner = `<path d="M32 84 L32 58 Q32 38 52 38 L66 38" ${stroke}/><path d="M56 18 L84 38 L56 58 Z" fill="#09090b"/>`;
-  } else if (icon === "end") {
-    inner = `<path d="M44 86 L44 20" ${stroke}/><path d="M44 16 L82 16 L82 46 L44 46 Z" fill="#09090b"/>`;
-  } else {
-    inner = `<path d="M48 84 L48 40" ${stroke}/><path d="M48 12 L70 44 L26 44 Z" fill="#09090b"/>`;
-  }
-  const d = document.createElement("div");
-  d.innerHTML = `<div style="width:30px;height:30px;border-radius:8px;background:#fafafa;border:2px solid #09090b;box-shadow:0 2px 8px rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;">
-    <svg width="22" height="22" viewBox="0 0 96 96">${inner}</svg>
-  </div>`;
-  return d.firstChild as HTMLElement;
-}
-
-function buildIncidentEl(type: string): HTMLElement {
-  const t = INCIDENT_BY_ID[type] ?? INCIDENT_BY_ID.otro;
-  const d = document.createElement("div");
-  d.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:9999px;background:${t.color};border:2px solid #09090b;box-shadow:0 0 0 1.5px ${t.color}55;font-size:11px;line-height:1;">${t.emoji}</div>`;
-  return d.firstChild as HTMLElement;
 }
 
 // ============================================================
@@ -817,8 +759,8 @@ function ManeuverBanner({ className, nextStep, distM, destName, offRoute, laterS
 /**
  * Brújula Track Up / Norte arriba (v1.13.3): la aguja apunta hacia
  * donde queda el NORTE real en pantalla y el badge nombra el modo
- * activo. Compartida por el lienzo web y el nativo (LeafletNav trae
- * la suya desde v1.12.9, ahora con los mismos textos i18n).
+ * activo. Una sola brújula para toda la app: en rumbo la aguja
+ * apunta hacia donde queda el norte en pantalla (i18n v1.12.9).
  */
 function CompassButton({ className, bearing, mode, onToggle }: { className: string; bearing: number; mode: "rumbo" | "norte"; onToggle: () => void }) {
   useLang();
@@ -1057,18 +999,9 @@ export default function MiniMap({ position, heading, track, accuracyM, userPin, 
     "relative flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/90 shadow-md backdrop-blur";
   const route = nav.route;
   const dest = nav.dest;
-  // Mapa nativo (MapLibre Native vía plugin) o lienzo web (MapLibre GL JS)
-  // v1.13.5 - NATIVE_MAPS_ENABLED=false: vuelta al modo compatibilidad.
-  // Los intentos de reactivar el nativo (v1.13.2 con MapLibre 13.7.1/
-  // Vulkan y v1.13.4 con 13.7.1-opengl/GL ES) quedaron negros en el
-  // dispositivo, el mismo síntoma del GL JS web documentado en v1.3.1:
-  // ese WebView no dibuja GL de ningún backend. LeafletNav ráster es el
-  // único camino con uso comprobado (v1.3.1→v1.12). El código nativo
-  // queda dormido y el diagnóstico en Acerca de reporta la GPU real.
-  const NATIVE_MAPS_ENABLED = false;
-  const nativeDetected = useMemo(() => isNativeMapPlatform(), []);
-  const [nativeFail, setNativeFail] = useState(false);
-  const native = NATIVE_MAPS_ENABLED && nativeDetected && !nativeFail;
+  // v1.29.40 - un solo lienzo: MapLibre GL JS en web y en el WebView
+  // del APK. Sin ramas nativas ni LeafletNav: el motor es el mismo
+  // que la web ya validó en producción.
 
   const webglOk = useMemo(() => {
     try {
@@ -1165,103 +1098,6 @@ export default function MiniMap({ position, heading, track, accuracyM, userPin, 
     setTimeout(() => setStatus(null), 5000);
   };
 
-  // ---- ramas de render: NATIVO (MapLibre Native) o WEB (MapLibre GL JS) ----
-  if (native) {
-    return (
-      <div className="flex flex-col gap-1.5">
-        {/* Banner de maniobra ENCIMA del lienzo nativo */}
-        {onRoute && nextStep && (
-          <ManeuverBanner
-            className="h-20 rounded-xl border border-border bg-background/95 px-3 flex items-center gap-3"
-            nextStep={nextStep}
-            distM={progress?.distToNextStepM ?? nextStep.distM}
-            destName={dest?.name ?? t("mini.destino")}
-            offRoute={offRoute}
-            laterStep={laterStep}
-          />
-        )}
-
-        {/* SOLO el lienzo nativo dentro de la ventana: sin HTML encima.
-            ALTURA FIJA (v1.13.8): el marco ya no cambia entre base/ruta -
-            la tarjeta saltaba de tamaño al activar la ruta. */}
-        <div className={`relative overflow-hidden shrink-0 ${heightClass} ${styleClass ?? ""}`}>
-          <NativeMapCanvas
-            id="minimap"
-            mode="nav"
-            position={position}
-            heading={heading}
-            track={track}
-            accuracyM={accuracyM}
-            onRoute={onRoute}
-            route={onRoute ? route : null}
-            nearestIdx={progress ? progress.nearestIdx : null}
-            remainingM={remainingM}
-            nextStep={nextStep}
-            dest={dest ? dest.position : null}
-            userPin={userPin}
-            incidents={incidents}
-            locateTarget={locateTarget}
-            camMode={camMode}
-            onBearing={onBearing}
-            onUnavailable={() => setNativeFail(true)}
-          />
-          {/* Atribución ODbL (v1.13.2): el MapView nativo es fullscreen bajo
-              el backdrop, así que su atribución interna queda bajo la UI.
-              La exigida por la ODbL va FIJA aquí, como en la web. */}
-          <div
-            className="absolute bottom-0 right-0 z-[800] rounded-tl-md bg-white/85 px-1.5 py-0.5 text-[9px] leading-tight text-zinc-800"
-            style={{ pointerEvents: "none" }}
-          >
-            &copy;{" "}
-            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>
-              OpenStreetMap
-            </a>{" "}
-            contributors ·{" "}
-            <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer" className="underline" style={{ pointerEvents: "auto" }}>
-              ODbL
-            </a>
-          </div>
-        </div>
-
-        {/* Estado + leyenda + controles (debajo del lienzo) */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {nav.loading && (
-            <span className="rounded-full bg-background/90 border border-sky-700 px-2.5 py-1 text-[10px] font-semibold text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
-              <span className="inline-block h-2 w-2 rounded-full bg-sky-400 animate-pulse" />
-              {t("mini.calculando")}
-            </span>
-          )}
-          {onRoute && !nav.loading && <LegendChip className="rounded-md bg-background/90 border border-border px-2 py-1 flex items-center gap-2" route={route} />}
-          <Controls
-            className="ml-auto flex gap-1.5"
-            onLocate={locate}
-            hasDest={!!dest}
-            onClear={() => nav.setDestination(null)}
-          />
-          {/* Brújula Track Up / Norte arriba (v1.13.3): junto a los
-              controles - el lienzo nativo no admite HTML encima. */}
-          <CompassButton className={compassCls} bearing={needle} mode={camMode} onToggle={toggleCam} />
-        </div>
-
-        {reportOpen && <ReportSheet className="rounded-xl bg-background/95 border border-border shadow-2xl p-3" hasPosition={!!position} onType={reportIncident} onClose={() => setReportOpen(false)} />}
-        {status && <StatusNote className="rounded-lg bg-card/95 border border-border px-3 py-2 text-[11px] text-foreground" text={status} />}
-
-        <BottomBar
-          className="rounded-xl border border-border bg-background/95 px-2.5 py-2 flex items-center gap-2.5"
-          onRoute={onRoute}
-          etaMin={etaMin}
-          arrivalClock={arrivalClock}
-          remainingM={remainingM}
-          gainM={gainM}
-          dest={dest}
-          onSetDest={nav.setDestination}
-          onReport={() => setReportOpen((v) => !v)}
-          onOpenMap={onOpenMap}
-        />
-      </div>
-    );
-  }
-
   return (
     // La barra «Ir a...» sale del mapa (pedido del cliente 2026-11-17:
     // "cubre parte del mapa"): fila separada justo debajo del minimapa.
@@ -1289,7 +1125,7 @@ export default function MiniMap({ position, heading, track, accuracyM, userPin, 
           centro matemático se desplazaba del visible y el pin «se
           perdía» o se veía descentrado. Altura fija siempre. */}
       <div className={`relative overflow-hidden z-0 c30-minimap ${heightClass} ${styleClass ?? ""}`}>
-      {webglOk && !isNativeApp() ? (
+      {webglOk ? (
         <NavCanvas
           position={position}
           heading={heading}
@@ -1308,23 +1144,12 @@ export default function MiniMap({ position, heading, track, accuracyM, userPin, 
           onBearing={onBearing}
         />
       ) : (
-        /* WebView del APK (o navegador sin WebGL): Leaflet ráster, sin WebGL.
-           v1.13.6: recibe el MISMO camMode y onBearing que NavCanvas - una
-           sola brújula que de verdad gira el mapa (antes LeafletNav tenía
-           su propio rombo interno y el externo no afectaba al lienzo). */
-        <LeafletNav
-          position={position}
-          heading={heading}
-          track={track}
-          accuracyM={accuracyM}
-          onRoute={onRoute}
-          route={onRoute ? route : null}
-          dest={dest ? { name: dest.name, position: dest.position } : null}
-          userPin={userPin}
-          locateTarget={locateTarget}
-          camMode={camMode}
-          onBearing={onBearing}
-        />
+        /* Sin WebGL (navegador/WebView antiguo): aviso claro en vez de
+           un lienzo muerto - el motor unificado es GL y no hay ráster de
+           respaldo que mantener. */
+        <div className="absolute inset-0 flex items-center justify-center p-4 text-center">
+          <p className="text-[11px] text-muted-foreground leading-snug">{t("mini.sinWebgl")}</p>
+        </div>
       )}
 
       {/* Estado de cálculo de ruta */}
