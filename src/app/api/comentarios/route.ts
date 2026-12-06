@@ -1,7 +1,7 @@
 // ============================================================
 // /api/comentarios (v1.29.5): evaluaciones y comentarios públicos
 // de productos dentro del modal «Ver detalles» de /geo
-// (producto: cumbre30 | rapiqo).
+// (producto: cumbre30 | rapiqo | cumbreexplorer).
 //   · GET  ?producto=<id> → últimos 50, recientes primero.
 //   · POST { producto, evaluacion 1-5 (obligatoria), comentario,
 //     nombre?, web? (honeypot) } → guarda y devuelve el registro.
@@ -13,7 +13,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 
-const PRODUCTOS = ["cumbre30", "rapiqo"] as const;
+const PRODUCTOS = ["cumbre30", "rapiqo", "cumbreexplorer"] as const;
 
 const Esquema = z.object({
   producto: z.enum(PRODUCTOS),

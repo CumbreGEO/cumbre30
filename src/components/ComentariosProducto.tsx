@@ -37,7 +37,7 @@ function Estrellas({ n }: { n: number }) {
   );
 }
 
-export default function ComentariosProducto({ producto }: { producto: "cumbre30" | "rapiqo" }) {
+export default function ComentariosProducto({ producto }: { producto: "cumbre30" | "rapiqo" | "cumbreexplorer" }) {
   const [lista, setLista] = useState<Comentario[]>([]);
   const [carga, setCarga] = useState(true);
   const [fallo, setFallo] = useState(false);

@@ -1,11 +1,12 @@
 "use client";
 
 // ============================================================
-// /geo - Sitio público corporativo de CumbreGeo (v1.29.5).
+// /geo - Sitio público corporativo de CumbreGeo (v1.30.0).
 // Rediseño integral (brief cumbregeo.cl): CumbreGeo pasa a ser
-// marca matriz con dos líneas de producto:
+// marca matriz con tres líneas de producto:
 //   · OUTDOOR & GEOSPATIAL (Cumbre30 y futuras apps geográficas)
 //   · DOCUMENTOS & PRODUCTIVIDAD - CumbreDocs (RAPIQO)
+//   · EXPLORACIÓN & CAFÉ - CumbreExplorer (CafinderCL, v1.30.0)
 //
 //   · Paleta:   verde bosque #14453d · verde-osc #0b2b26
 //               acento verde natural #5a8f57 · tierra #b9a58c
@@ -14,7 +15,7 @@
 //               acento ámbar #e8a33d histórico, sin alterar nada
 //               de su funcionamiento.
 //   · Secciones home: hero corporativo + 3 bloques de identidad +
-//               soluciones (2 categorías) + nosotros + contacto
+//               soluciones (3 categorías) + nosotros + contacto
 //               (formulario → /api/contacto, DB + Gmail SMTP).
 //   · Vistas:   home ⇄ planes (sin recargar, igual que antes).
 //   · Planes:   INTACTOS - precio fundador $6.500, beneficios,
@@ -34,6 +35,7 @@ import {
   BadgeCheck,
   CheckCircle2,
   ChevronDown,
+  Coffee,
   Crown,
   Download,
   FileText,
@@ -228,6 +230,7 @@ const CSS = `
 #geo-root .producto-nota{margin:14px 0 0;font-size:.85rem;color:var(--gris)}
 #geo-root .mockup-rapiqo{display:block;width:100%;height:auto}
 #geo-root .mockup-cumbre30{display:block;width:100%;height:auto}
+#geo-root .mockup-cafinder{display:block;width:100%;height:auto}
 #geo-root .nosotros-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px}
 #geo-root .nosotros-tarjeta{background:var(--blanco);border:1px solid var(--borde);border-radius:var(--radio);padding:26px;box-shadow:var(--sombra)}
 #geo-root .nosotros-tarjeta h3{margin:0 0 .5rem;color:var(--verde-osc)}
@@ -346,6 +349,56 @@ const RAPIQO_PRO_BENEFITS = [
   "Todas las herramientas actuales y futuras de la plataforma web",
   "Funciones nuevas durante 12 meses; la app ya instalada sigue funcionando para siempre",
 ];
+
+// CAFINDERCL (línea CumbreExplorer): datos reales del producto
+// desplegado en cafindercl.cumbregeo.cl (web v2.25.1). Features y
+// secciones tomadas del producto real — nada inventado. Sin planes
+// ni pagos por ahora: no se muestran botones de compra.
+const CAFINDER_VERSION = "2.25.1";
+const CAFINDER_URL = "https://cafindercl.cumbregeo.cl";
+const CAFINDER_FEATURES = [
+  "Mapa interactivo para descubrir cafeterías de especialidad en Chile",
+  "Fichas con reseñas, fotos y rankings verificados: Top Chile, Sudamérica y mundial",
+  "Rutas cafeteras: arma tu recorrido con paradas numeradas",
+  "Tarjeta de fidelización digital con sellos y canjes",
+  "Amigos cafeteros: comparte tu ID cafetera y sigue su actividad",
+  "PWA instalable: favoritos y rutas siempre a mano",
+];
+
+// Modal «Ver detalles» de CafinderCL: secciones tomadas del producto real.
+const CAFINDER_MODAL: ModalApp = {
+  id: "cafinder",
+  nombre: "CafinderCL",
+  icono: "",
+  version: CAFINDER_VERSION,
+  descripcionBreve:
+    "Mapa y guía de cafeterías de especialidad de Chile: descubre locales con reseñas y rankings verificados, arma rutas cafeteras, lleva tu tarjeta de fidelización y comparte hallazgos con tus amigos cafeteros.",
+  detalleCompleto: [
+    {
+      titulo: "Descubrir en el mapa",
+      cuerpo:
+        "Buscador, filtros y fichas completas para cada cafetería: ubicación, horarios, contacto, reseñas con estrellas y fotos. Tus favoritos se sincronizan con tu cuenta y siguen a mano incluso sin conexión.",
+    },
+    {
+      titulo: "Rankings verificados",
+      cuerpo:
+        "Las tarjetas muestran insignias por aparecer en La lista 2026 (Top Chile) y en rankings de Sudamérica y mundiales. En el mapa, la corona de estrellas del pin indica el nivel máximo alcanzado por cada local.",
+    },
+    {
+      titulo: "Rutas cafeteras",
+      cuerpo:
+        "Arma recorridos con paradas numeradas, márcalas como visitadas con check-in y comparte tus rutas con quien quieras.",
+    },
+    {
+      titulo: "Fidelización y amigos",
+      cuerpo:
+        "Tarjeta de fidelización digital por local: sellos, canjes y estado en tiempo real al presentarla en el local. Agrega amigos cafeteros con su correo o ID cafetera y sigue la actividad de reseñas de tu círculo.",
+    },
+  ],
+  imagenes: [],
+  apk: { disponible: false },
+  planes: { publicado: false },
+};
 
 // Estructura mínima que consume el modal de detalles (las apps del
 // catálogo cumplen de sobra; RAPIQO no está en el catálogo y define
@@ -506,6 +559,95 @@ function MockupCumbre30Geo() {
   );
 }
 
+// Mockup de la interfaz de CafinderCL (línea CumbreExplorer). Misma
+// técnica que los otros dos: SVG 360×240 con la interfaz real de la
+// app (chrome de navegador por ser PWA web + cabecera café con
+// buscador, mapa con pines por ranking y tarjeta de cafetería con
+// insignia y fidelización) en la paleta cafetera del producto.
+function MockupCafinderGeo() {
+  return (
+    <svg
+      className="mockup-cafinder"
+      viewBox="0 0 360 240"
+      role="img"
+      aria-label="Mockup de la interfaz de CafinderCL, la aplicación de CumbreExplorer"
+    >
+      {/* Chrome de navegador (CafinderCL es una PWA web) */}
+      <rect width="360" height="240" rx="10" fill="#f0ede6" />
+      <rect x="0" y="0" width="360" height="26" rx="10" fill="#e3ded4" />
+      <rect x="0" y="16" width="360" height="10" fill="#e3ded4" />
+      <circle cx="16" cy="13" r="3.5" fill="#e8a33d" />
+      <circle cx="29" cy="13" r="3.5" fill="#b9a58c" />
+      <path d="M44 9 l-5 4 5 4" stroke="#6d7c76" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M52 9 l5 4 -5 4" stroke="#c9c4ba" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="64" y="4" width="200" height="18" rx="9" fill="#fff" stroke="#d8d3c8" />
+      <circle cx="76" cy="13" r="3" fill="#c98f2e" />
+      <text x="84" y="16.5" fontSize="9" fill="#6d7c76">cafindercl.cumbregeo.cl</text>
+      {/* Cabecera de la app: café oscuro + logo dorado + buscador */}
+      <rect x="12" y="34" width="336" height="24" rx="8" fill="#2e1f16" />
+      <circle cx="26" cy="46" r="6.5" fill="#c98f2e" />
+      <path d="M23.5 49.5 v-5.5 a2.5 2.5 0 0 1 5 0 V49.5 M23.5 44 h5" stroke="#fff" strokeWidth="1.1" fill="none" strokeLinecap="round" />
+      <path d="M29 45.5 h2 a1.6 1.6 0 0 1 0 3.2 h-2" stroke="#fff" strokeWidth="1.1" fill="none" strokeLinecap="round" />
+      <text x="38" y="49.5" fontSize="11" fontWeight="800" fill="#f7f3ea">CafinderCL</text>
+      <rect x="130" y="39" width="212" height="14" rx="7" fill="#f7f3ea" />
+      <circle cx="139" cy="46" r="3" fill="none" stroke="#6d7c76" strokeWidth="1.2" />
+      <path d="M141.5 48.5 l2.5 2.5" stroke="#6d7c76" strokeWidth="1.2" strokeLinecap="round" />
+      <text x="148" y="49" fontSize="7.5" fill="#6d7c76">Buscar cafeterías…</text>
+      {/* Mapa con calles y pines por ranking */}
+      <rect x="12" y="66" width="214" height="126" rx="8" fill="#e9eee6" />
+      <path d="M12 100 H226 M12 140 H226 M64 66 V192 M128 66 V192 M186 66 V192" stroke="#d6ded4" strokeWidth="2" />
+      <path d="M12 120 H226" stroke="#e0e6da" strokeWidth="5" />
+      <path d="M64 140 C90 128, 110 122, 128 112 S170 96, 186 92" stroke="#5a8f57" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.65" />
+      {/* Pin ranking mundial: dorado con corona de 3 estrellas */}
+      <path d="M110 88 c-5.5 0 -10 4.5 -10 10 0 7.5 10 17 10 17 s10 -9.5 10 -17 c0 -5.5 -4.5 -10 -10 -10z" fill="#c98f2e" stroke="#f7f3ea" strokeWidth="1.4" />
+      <circle cx="110" cy="98" r="3" fill="#f7f3ea" />
+      <path d="M106 80.5 l1.8 1.4 M110 79 l0 2.2 M114 80.5 l-1.8 1.4" stroke="#002b5c" strokeWidth="1.3" strokeLinecap="round" />
+      {/* Pin ranking nacional: dorado con 1 estrella */}
+      <path d="M158 108 c-5.5 0 -10 4.5 -10 10 0 7.5 10 17 10 17 s10 -9.5 10 -17 c0 -5.5 -4.5 -10 -10 -10z" fill="#c98f2e" stroke="#f7f3ea" strokeWidth="1.4" />
+      <circle cx="158" cy="118" r="3" fill="#f7f3ea" />
+      <path d="M158 100.5 l0.6 1.9 2 0 -1.6 1.3 0.6 2 -1.6 -1.2 -1.6 1.2 0.6 -2 -1.6 -1.3 2 0z" fill="#c8102e" />
+      {/* Pin normal: café oscuro */}
+      <path d="M84 132 c-5 0 -9 4 -9 9 0 6.8 9 15.5 9 15.5 s9 -8.7 9 -15.5 c0 -5 -4 -9 -9 -9z" fill="#2e1f16" stroke="#f7f3ea" strokeWidth="1.4" />
+      <circle cx="84" cy="141" r="2.8" fill="#f7f3ea" />
+      {/* Pin seleccionado: oliva con halo */}
+      <circle cx="196" cy="160" r="8" fill="#6f7f62" opacity="0.25" />
+      <path d="M196 150 c-5 0 -9 4 -9 9 0 6.8 9 15.5 9 15.5 s9 -8.7 9 -15.5 c0 -5 -4 -9 -9 -9z" fill="#6f7f62" stroke="#f7f3ea" strokeWidth="1.4" />
+      <circle cx="196" cy="159" r="2.8" fill="#f7f3ea" />
+      {/* Tarjeta de cafetería seleccionada */}
+      <rect x="236" y="66" width="112" height="126" rx="8" fill="#fff" stroke="#e3ded4" />
+      <rect x="236" y="66" width="112" height="34" rx="8" fill="#2e1f16" />
+      <rect x="236" y="88" width="112" height="12" fill="#2e1f16" />
+      <circle cx="252" cy="83" r="8" fill="#c98f2e" />
+      <path d="M249.8 86.8 v-6 a2.8 2.8 0 0 1 5.6 0 V86.8 M249.8 80.8 h5.6" stroke="#fff" strokeWidth="1" fill="none" strokeLinecap="round" />
+      <text x="266" y="80" fontSize="9.5" fontWeight="800" fill="#f7f3ea">Eco Mapu</text>
+      <text x="266" y="90" fontSize="7" fill="#c8d9d4">Villarrica · Cafetería</text>
+      <text x="244" y="114" fontSize="8" fontWeight="700" fill="#2e1f16">4.8</text>
+      <path d="M254 110.5 l1 2 2.2 0.2 -1.7 1.5 0.5 2.2 -2 -1.2 -2 1.2 0.5 -2.2 -1.7 -1.5 2.2 -0.2z" fill="#c98f2e" />
+      <path d="M266 110.5 l1 2 2.2 0.2 -1.7 1.5 0.5 2.2 -2 -1.2 -2 1.2 0.5 -2.2 -1.7 -1.5 2.2 -0.2z" fill="#c98f2e" />
+      <path d="M278 110.5 l1 2 2.2 0.2 -1.7 1.5 0.5 2.2 -2 -1.2 -2 1.2 0.5 -2.2 -1.7 -1.5 2.2 -0.2z" fill="#c98f2e" />
+      <rect x="296" y="105" width="44" height="12" rx="6" fill="#002b5c" />
+      <text x="318" y="113.5" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#fff">Top mundial</text>
+      <path d="M244 126 h96" stroke="#f0ede6" strokeWidth="1" />
+      <circle cx="248" cy="137" r="2.5" fill="#2e5e2b" />
+      <text x="254" y="140" fontSize="7.5" fill="#42514b">Abierto · hasta 20:00</text>
+      <circle cx="248" cy="150" r="2.5" fill="#c98f2e" />
+      <text x="254" y="153" fontSize="7.5" fill="#42514b">Sello n°4 de 8 en tu tarjeta</text>
+      <rect x="244" y="162" width="96" height="22" rx="7" fill="#14453d" />
+      <text x="292" y="176" textAnchor="middle" fontSize="9" fontWeight="700" fill="#fff">Cómo llegar</text>
+      {/* Barra inferior de navegación */}
+      <rect x="12" y="200" width="336" height="26" rx="8" fill="#fff" stroke="#e3ded4" />
+      <circle cx="60" cy="209" r="3.5" fill="#c98f2e" />
+      <text x="60" y="221.5" textAnchor="middle" fontSize="7" fontWeight="700" fill="#2e1f16">Mapa</text>
+      <circle cx="140" cy="209" r="3.5" fill="none" stroke="#6d7c76" strokeWidth="1.2" />
+      <text x="140" y="221.5" textAnchor="middle" fontSize="7" fill="#6d7c76">Favoritos</text>
+      <circle cx="220" cy="209" r="3.5" fill="none" stroke="#6d7c76" strokeWidth="1.2" />
+      <text x="220" y="221.5" textAnchor="middle" fontSize="7" fill="#6d7c76">Rutas</text>
+      <circle cx="300" cy="209" r="3.5" fill="none" stroke="#6d7c76" strokeWidth="1.2" />
+      <text x="300" y="221.5" textAnchor="middle" fontSize="7" fill="#6d7c76">Perfil</text>
+    </svg>
+  );
+}
+
 // Footer corporativo completo (brief §6): compartido por las vistas
 // home y planes. Enlaces reales — sin inventar rutas.
 function FooterGeo() {
@@ -530,6 +672,7 @@ function FooterGeo() {
             <h4>Productos</h4>
             <a href="/geo/cumbreoutdoor">CumbreOutdoor</a>
             <a href="/geo/cumbredocs">CumbreDocs</a>
+            <a href="/geo/cumbreexplorer">CumbreExplorer</a>
           </div>
           <div>
             <h4>Contacto</h4>
@@ -584,9 +727,11 @@ export default function GeoSite({
   const app: ModalApp | null =
     appId === "rapiqo"
       ? RAPIQO_MODAL
-      : appId
-        ? ((APPS.find((a) => a.id === appId) as unknown as ModalApp) ?? null)
-        : null;
+      : appId === "cafinder"
+        ? CAFINDER_MODAL
+        : appId
+          ? ((APPS.find((a) => a.id === appId) as unknown as ModalApp) ?? null)
+          : null;
   const appPlanes = (planAppId ? APPS.find((a) => a.id === planAppId) : null) ?? APPS.find((a) => a.planes.publicado) ?? null;
   const app30 = APPS.find((a) => a.id === "cumbre30") ?? APPS[0];
 
@@ -719,6 +864,7 @@ export default function GeoSite({
                 <div className="nav-desp-menu">
                   <a href="#cumbreoutdoor" onClick={(e) => { irA("#cumbreoutdoor")(e); setSolucionesAbierto(false); }}>CumbreOutdoor</a>
                   <a href="#cumbredocs" onClick={(e) => { irA("#cumbredocs")(e); setSolucionesAbierto(false); }}>CumbreDocs</a>
+                  <a href="#cumbreexplorer" onClick={(e) => { irA("#cumbreexplorer")(e); setSolucionesAbierto(false); }}>CumbreExplorer</a>
                 </div>
               </div>
               <a href="#nosotros" onClick={irA("#nosotros")}>Nosotros</a>
@@ -739,6 +885,7 @@ export default function GeoSite({
               </button>
               <a className="movil-sub" href="#cumbreoutdoor" onClick={(e) => { irA("#cumbreoutdoor")(e); setSolucionesAbierto(false); }}>CumbreOutdoor</a>
               <a className="movil-sub" href="#cumbredocs" onClick={(e) => { irA("#cumbredocs")(e); setSolucionesAbierto(false); }}>CumbreDocs</a>
+              <a className="movil-sub" href="#cumbreexplorer" onClick={(e) => { irA("#cumbreexplorer")(e); setSolucionesAbierto(false); }}>CumbreExplorer</a>
             </div>
             <a href="#nosotros" onClick={irA("#nosotros")}>Nosotros</a>
             <a href="#contacto" onClick={irA("#contacto")}>Contacto</a>
@@ -795,7 +942,7 @@ export default function GeoSite({
         <section id="soluciones" style={{ paddingTop: 0 }}>
           <div className="contenedor">
             <span className="seccion-kicker">Soluciones</span>
-            <h2 className="seccion-titulo">Dos líneas, un mismo espíritu</h2>
+            <h2 className="seccion-titulo">Tres líneas, un mismo espíritu</h2>
             <p className="seccion-sub">
               Cada línea agrupa productos con identidad y arquitectura propias, unidos por la misma filosofía:
               tecnología simple, funcional e independiente.
@@ -884,6 +1031,48 @@ export default function GeoSite({
                       Abrir RAPIQO
                     </a>
                     <a className="btn btn-fantasma" href="/geo/cumbredocs">Conocer CumbreDocs</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* ── EXPLORACIÓN & CAFÉ (v1.30.0) ── */}
+            <div className="categoria" id="cumbreexplorer">
+              <div className="categoria-head">
+                <span className="cat-icono" style={{ background: "var(--acento)" }}>
+                  <Coffee style={{ width: 20, height: 20 }} aria-hidden />
+                </span>
+                <div>
+                  <h3>CumbreExplorer</h3>
+                  <p>Aplicaciones para descubrir lugares y conectar con lo que hay cerca.</p>
+                </div>
+              </div>
+              <div className="producto">
+                <div className="producto-visual" style={{ padding: 10 }}>
+                  <MockupCafinderGeo />
+                </div>
+                <div>
+                  <h4 className="producto-nombre">
+                    CafinderCL
+                    <span className="estado disponible">Disponible · v{CAFINDER_VERSION}</span>
+                  </h4>
+                  <p style={{ color: "var(--cuerpo)", fontSize: ".95rem", margin: "8px 0 0" }}>
+                    Mapa y guía de cafeterías de especialidad de Chile: descubre, organiza tu recorrido y comparte
+                    hallazgos.
+                  </p>
+                  <ul>
+                    {CAFINDER_FEATURES.map((c) => (
+                      <li key={c}>
+                        <CheckCircle2 style={{ width: 15, height: 15 }} aria-hidden /> {c}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="producto-acciones">
+                    <button className="btn btn-secundario" onClick={() => setAppId("cafinder")}>Ver detalles</button>
+                    <a className="btn btn-acento" href={CAFINDER_URL} target="_blank" rel="noreferrer">
+                      Abrir CafinderCL
+                    </a>
+                    <a className="btn btn-fantasma" href="/geo/cumbreexplorer">Conocer CumbreExplorer</a>
                   </div>
                 </div>
               </div>
@@ -1484,6 +1673,8 @@ export default function GeoSite({
               <div className="app-icono">
                 {app.id === "rapiqo" ? (
                   <FileText style={{ width: 30, height: 30, color: "#fff" }} aria-hidden />
+                ) : app.id === "cafinder" ? (
+                  <Coffee style={{ width: 30, height: 30, color: "#fff" }} aria-hidden />
                 ) : (
                   <img src={app.icono} alt={`Ícono de ${app.nombre}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 )}
@@ -1493,15 +1684,18 @@ export default function GeoSite({
                 <div className="version">
                   {app.id === "rapiqo"
                     ? `Versión ${RAPIQO_VERSION} · beta web`
-                    : `Versión ${app.version} · build ${app.versionCode}`}
+                    : app.id === "cafinder"
+                      ? `Versión ${CAFINDER_VERSION} · web`
+                      : `Versión ${app.version} · build ${app.versionCode}`}
                 </div>
               </div>
             </div>
 
             <div className="modal-cuerpo">
-              {app.id === "rapiqo" ? (
+              {app.id === "rapiqo" || app.id === "cafinder" ? (
                 <>
-                  {/* RAPIQO (v1.29.5): web en producción, sin APK */}
+                  {/* RAPIQO (v1.29.5) y CafinderCL (v1.30.0): webs en
+                      producción, sin APK público ni planes en el sitio */}
                   <div className="capturas" style={{ justifyContent: "center" }}>
                     <div
                       style={{
@@ -1512,9 +1706,9 @@ export default function GeoSite({
                         padding: 10,
                       }}
                     >
-                      <MockupRapiqoGeo />
+                      {app.id === "rapiqo" ? <MockupRapiqoGeo /> : <MockupCafinderGeo />}
                       <p style={{ margin: "8px 0 0", fontSize: ".78rem", color: "var(--gris)", textAlign: "center" }}>
-                        Interfaz de RAPIQO {RAPIQO_VERSION}
+                        Interfaz de {app.nombre} {app.version}
                       </p>
                     </div>
                   </div>
@@ -1645,7 +1839,9 @@ export default function GeoSite({
 
               {/* Comentarios del modal (v1.29.5): evaluación obligatoria +
                   comentario, recientes primero, para ambos productos. */}
-              <ComentariosProducto producto={app.id === "rapiqo" ? "rapiqo" : "cumbre30"} />
+              <ComentariosProducto
+                producto={app.id === "rapiqo" ? "rapiqo" : app.id === "cafinder" ? "cumbreexplorer" : "cumbre30"}
+              />
             </div>
 
             <div className="modal-foot">
