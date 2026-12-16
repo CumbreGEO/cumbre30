@@ -336,14 +336,16 @@ const CUMBRE30_FEATURES = [
   "Plan Pro de pago único: sin suscripción ni publicidad",
 ];
 
-// RAPIQO (v1.29.5): datos reales del producto desplegado en
-// rapiqo.cumbregeo.cl (dist 3.5.3). Los beneficios de PRO son los
-// textos exactos del paywall de la app — nada inventado.
-const RAPIQO_VERSION = "3.5.3";
+// RAPIQO (v3.7.0): datos reales del producto desplegado en
+// rapiqo.cumbregeo.cl (dist 3.7.0). Los beneficios de PRO son los
+// textos exactos del pop-up de licencia de la app — nada inventado.
+const RAPIQO_VERSION = "3.7.0";
 const RAPIQO_URL = "https://rapiqo.cumbregeo.cl";
 const RAPIQO_PAY_URL = "https://mpago.la/2wvHvUS";
 const RAPIQO_PRECIO = "14.990";
 const RAPIQO_PRO_BENEFITS = [
+  "Modo Avanzado completo: Espacio de trabajo, Editor, Comparativa, Flujos y Automatización",
+  "Diseño a elección: herramientas con documentos del Espacio de trabajo o carga directa por herramienta",
   "Lotes y flujos sin límite de archivos ni de etapas",
   "Plantillas de flujo guardadas y reutilizables",
   "Todas las herramientas actuales y futuras de la plataforma web",
@@ -431,6 +433,11 @@ const RAPIQO_MODAL: ModalApp = {
   descripcionBreve:
     "Una herramienta web para procesar, convertir y trabajar con documentos PDF, Office y otros formatos: unificar, organizar, optimizar, convertir, proteger, extraer, OCR, comparar e inspeccionar. Todo el procesamiento ocurre en tu navegador.",
   detalleCompleto: [
+    {
+      titulo: "Dos modos de trabajo",
+      cuerpo:
+        "El modo Básico viene con la edición gratuita: un módulo directo con las herramientas esenciales. El modo Avanzado (PRO) agrega la interfaz completa —Espacio de trabajo, Editor visual, Comparación, Flujos por etapas y Automatización por lotes— y te deja elegir si las herramientas toman los documentos del Espacio de trabajo o si cargas archivos en cada una.",
+    },
     {
       titulo: "Herramientas",
       cuerpo:
@@ -1492,7 +1499,7 @@ export default function GeoSite({
               RAPIQO <span style={{ color: "var(--acento)" }}>Pro</span>
             </h3>
             <p style={{ color: "var(--gris)", margin: "4px 0 0" }}>
-              Un pack completo para tus procesos con documentos: sin límites de lotes ni de etapas.
+              Un pack completo para tus procesos con documentos: modo Avanzado, sin límites de lotes ni de etapas.
             </p>
 
             <p style={{ fontSize: "3rem", fontWeight: 800, color: "var(--verde-osc)", margin: "20px 0 0", lineHeight: 1 }}>
@@ -1519,7 +1526,7 @@ export default function GeoSite({
             </p>
           </div>
 
-          {/* Qué desbloquea: textos exactos del paywall de la app (dist 3.5.3) */}
+          {/* Qué desbloquea: textos exactos del pop-up de licencia de la app (dist 3.7.0) */}
           <div className="bloque-pro">
             <span className="seccion-kicker">Qué desbloquea Pro</span>
             <div>
@@ -1546,7 +1553,8 @@ export default function GeoSite({
             >
               <Wifi style={{ width: 18, height: 18, flexShrink: 0, color: "var(--verde)", marginTop: 2 }} aria-hidden />
               Pago único: la clave se verifica en tu dispositivo, sin registro ni conexión obligatoria. La edición
-              gratuita sigue disponible; Pro quita los límites de lotes y flujos y agrega las plantillas guardadas.
+              gratuita incluye el modo Básico; Pro habilita el modo Avanzado (interfaz completa), quita los límites de
+              lotes y flujos y agrega las plantillas guardadas.
             </p>
           </div>
 
