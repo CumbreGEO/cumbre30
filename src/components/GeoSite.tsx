@@ -337,20 +337,12 @@ const CUMBRE30_FEATURES = [
 ];
 
 // RAPIQO (v3.8.0): datos reales del producto desplegado en
-// rapiqo.cumbregeo.cl (dist 3.8.0). Los beneficios de PRO son los
-// textos exactos del pop-up de licencia de la app — nada inventado.
+// rapiqo.cumbregeo.cl (dist 3.8.0). Los textos de la comparativa son los
+// exactos del pop-up de licencia de la app — nada inventado.
 const RAPIQO_VERSION = "3.8.0";
 const RAPIQO_URL = "https://rapiqo.cumbregeo.cl";
 const RAPIQO_PAY_URL = "https://mpago.la/2wvHvUS";
 const RAPIQO_PRECIO = "14.990";
-const RAPIQO_PRO_BENEFITS = [
-  "Modo Avanzado completo: Espacio de trabajo, Editor, Comparativa, Flujos y Automatización",
-  "Diseño a elección: herramientas con documentos del Espacio de trabajo o carga directa por herramienta",
-  "Lotes y flujos sin límite de archivos ni de etapas",
-  "Plantillas de flujo guardadas y reutilizables",
-  "Todas las herramientas actuales y futuras de la plataforma web",
-  "Funciones nuevas durante 12 meses; la app ya instalada sigue funcionando para siempre",
-];
 
 // Comparativa GRATIS vs PRO: filas exactas del pop-up de licencia de la
 // app (dist 3.8.0) — 4 columnas según el diseño aprobado. free: texto de
@@ -1543,38 +1535,6 @@ export default function GeoSite({
             </p>
           </div>
 
-          {/* Qué desbloquea: textos exactos del pop-up de licencia de la app (dist 3.8.0) */}
-          <div className="bloque-pro">
-            <span className="seccion-kicker">Qué desbloquea Pro</span>
-            <div>
-              {RAPIQO_PRO_BENEFITS.map((b) => (
-                <div key={b} className="beneficio">
-                  <BadgeCheck style={{ width: 18, height: 18, flexShrink: 0, color: "var(--verde)", marginTop: 2 }} aria-hidden />
-                  <span>{b}</span>
-                </div>
-              ))}
-            </div>
-            <p
-              style={{
-                display: "flex",
-                gap: 10,
-                alignItems: "flex-start",
-                background: "#fbfaf6",
-                border: "1px solid var(--borde)",
-                borderRadius: 12,
-                padding: "12px 14px",
-                color: "var(--gris)",
-                fontSize: ".88rem",
-                marginTop: 16,
-              }}
-            >
-              <Wifi style={{ width: 18, height: 18, flexShrink: 0, color: "var(--verde)", marginTop: 2 }} aria-hidden />
-              Pago único: la clave se verifica en tu dispositivo, sin registro ni conexión obligatoria. La edición
-              gratuita incluye el modo Básico; Pro habilita el modo Avanzado (interfaz completa), quita los límites de
-              lotes y flujos y agrega las plantillas guardadas.
-            </p>
-          </div>
-
           {/* Comparativa: espejo del pop-up de licencia de la app (dist 3.8.0),
               tabla de 4 columnas según el diseño aprobado */}
           <div className="bloque-pro">
@@ -1628,8 +1588,7 @@ export default function GeoSite({
               }}
             >
               <Wifi style={{ width: 18, height: 18, flexShrink: 0, color: "var(--verde)", marginTop: 2 }} aria-hidden />
-              Espejo del pop-up «Licencia» de la app: la edición gratuita incluye el modo Básico con las herramientas
-              esenciales; la licencia PRO habilita el modo Avanzado completo, con las dos formas de trabajo a elección.
+              Pago único: la clave se verifica en tu dispositivo, sin registro ni conexión obligatoria.
             </p>
           </div>
 
