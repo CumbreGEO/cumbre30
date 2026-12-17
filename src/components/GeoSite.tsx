@@ -29,7 +29,7 @@
 // Los estilos van incrustados y acotados a #geo-root.
 // ============================================================
 
-import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import {
   AlertCircle,
   BadgeCheck,
@@ -336,10 +336,10 @@ const CUMBRE30_FEATURES = [
   "Plan Pro de pago único: sin suscripción ni publicidad",
 ];
 
-// RAPIQO (v3.7.0): datos reales del producto desplegado en
-// rapiqo.cumbregeo.cl (dist 3.7.0). Los beneficios de PRO son los
+// RAPIQO (v3.8.0): datos reales del producto desplegado en
+// rapiqo.cumbregeo.cl (dist 3.8.0). Los beneficios de PRO son los
 // textos exactos del pop-up de licencia de la app — nada inventado.
-const RAPIQO_VERSION = "3.7.0";
+const RAPIQO_VERSION = "3.8.0";
 const RAPIQO_URL = "https://rapiqo.cumbregeo.cl";
 const RAPIQO_PAY_URL = "https://mpago.la/2wvHvUS";
 const RAPIQO_PRECIO = "14.990";
@@ -351,6 +351,23 @@ const RAPIQO_PRO_BENEFITS = [
   "Todas las herramientas actuales y futuras de la plataforma web",
   "Funciones nuevas durante 12 meses; la app ya instalada sigue funcionando para siempre",
 ];
+
+// Comparativa GRATIS vs PRO: filas exactas del pop-up de licencia de la
+// app (dist 3.8.0) — 4 columnas según el diseño aprobado. free: texto de
+// la columna Básico, o null → se marca con ✕.
+const RAPIQO_COMPARATIVA: { cap: string; free: string | null; what: string }[] = [
+  { cap: "Herramientas", free: "11 esenciales", what: "Las esenciales, todas las del catálogo y las futuras" },
+  { cap: "Diseño personalizado", free: null, what: "Los dos diseños a elección: Espacio de trabajo o carga tradicional por herramienta" },
+  { cap: "Editor", free: null, what: "Historial deshacer/rehacer, redacción definitiva y campos de formulario" },
+  { cap: "Estudio", free: null, what: "Genera documentos, presentaciones, diagramas y datos" },
+  { cap: "Lotes (Automatización)", free: null, what: "Sin límite de archivos ni de etapas; plantillas guardadas y reutilizables" },
+  { cap: "Comparar", free: null, what: "Lado a lado, redline, panel de diferencias, historial e informes DOCX/CSV/HTML" },
+];
+
+// Estilos compartidos de la tabla comparativa (misma paleta del sitio).
+const RQ_TH_GRUPO: CSSProperties = { padding: "8px 12px", borderBottom: "2px solid var(--borde)", textAlign: "center", fontSize: ".78rem", letterSpacing: ".06em", textTransform: "uppercase", color: "var(--gris)" };
+const RQ_TH_SEC: CSSProperties = { padding: "10px 12px", borderBottom: "2px solid var(--borde)", textAlign: "left", color: "var(--verde-osc)", fontSize: ".82rem" };
+const RQ_FILA: CSSProperties = { padding: "10px 12px", borderBottom: "1px solid var(--borde)", verticalAlign: "top" };
 
 // CAFINDERCL (línea CumbreExplorer): datos reales del producto
 // desplegado en cafindercl.cumbregeo.cl (web v2.25.1). Features y
@@ -1526,7 +1543,7 @@ export default function GeoSite({
             </p>
           </div>
 
-          {/* Qué desbloquea: textos exactos del pop-up de licencia de la app (dist 3.7.0) */}
+          {/* Qué desbloquea: textos exactos del pop-up de licencia de la app (dist 3.8.0) */}
           <div className="bloque-pro">
             <span className="seccion-kicker">Qué desbloquea Pro</span>
             <div>
@@ -1555,6 +1572,64 @@ export default function GeoSite({
               Pago único: la clave se verifica en tu dispositivo, sin registro ni conexión obligatoria. La edición
               gratuita incluye el modo Básico; Pro habilita el modo Avanzado (interfaz completa), quita los límites de
               lotes y flujos y agrega las plantillas guardadas.
+            </p>
+          </div>
+
+          {/* Comparativa: espejo del pop-up de licencia de la app (dist 3.8.0),
+              tabla de 4 columnas según el diseño aprobado */}
+          <div className="bloque-pro">
+            <span className="seccion-kicker">Comparativa · edición gratuita frente a Pro</span>
+            <div style={{ overflowX: "auto", marginTop: 12 }}>
+              <table style={{ width: "100%", minWidth: 640, borderCollapse: "collapse", fontSize: ".9rem" }}>
+                <thead>
+                  <tr>
+                    <th scope="col" style={RQ_TH_GRUPO} aria-hidden />
+                    <th scope="col" style={RQ_TH_GRUPO}>Gratis</th>
+                    <th scope="col" colSpan={2} style={RQ_TH_GRUPO}>PRO</th>
+                  </tr>
+                  <tr>
+                    <th scope="col" style={RQ_TH_SEC}>Capacidad</th>
+                    <th scope="col" style={RQ_TH_SEC}>Básico</th>
+                    <th scope="col" style={RQ_TH_SEC}>Avanzado</th>
+                    <th scope="col" style={RQ_TH_SEC}>¿Qué incluye PRO?</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {RAPIQO_COMPARATIVA.map((f) => (
+                    <tr key={f.cap}>
+                      <th scope="row" style={{ ...RQ_FILA, fontWeight: 600, color: "var(--texto)" }}>{f.cap}</th>
+                      <td
+                        style={{ ...RQ_FILA, textAlign: "center", color: f.free ? "var(--texto)" : "#a8a29a" }}
+                        aria-label={f.free ? undefined : "No incluido en el plan gratis"}
+                      >
+                        {f.free ?? "✕"}
+                      </td>
+                      <td style={{ ...RQ_FILA, textAlign: "center", color: "var(--verde)", fontWeight: 700 }} aria-label="Incluido en PRO">
+                        ✓
+                      </td>
+                      <td style={{ ...RQ_FILA, color: "var(--gris)" }}>{f.what}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p
+              style={{
+                display: "flex",
+                gap: 10,
+                alignItems: "flex-start",
+                background: "#fbfaf6",
+                border: "1px solid var(--borde)",
+                borderRadius: 12,
+                padding: "12px 14px",
+                color: "var(--gris)",
+                fontSize: ".88rem",
+                marginTop: 16,
+              }}
+            >
+              <Wifi style={{ width: 18, height: 18, flexShrink: 0, color: "var(--verde)", marginTop: 2 }} aria-hidden />
+              Espejo del pop-up «Licencia» de la app: la edición gratuita incluye el modo Básico con las herramientas
+              esenciales; la licencia PRO habilita el modo Avanzado completo, con las dos formas de trabajo a elección.
             </p>
           </div>
 
