@@ -336,16 +336,16 @@ const CUMBRE30_FEATURES = [
   "Plan Pro de pago único: sin suscripción ni publicidad",
 ];
 
-// RAPIQO (v3.8.0): datos reales del producto desplegado en
-// rapiqo.cumbregeo.cl (dist 3.8.0). Los textos de la comparativa son los
+// RAPIQO (v3.9.0): datos reales del producto desplegado en
+// rapiqo.cumbregeo.cl (dist 3.9.0). Los textos de la comparativa son los
 // exactos del pop-up de licencia de la app — nada inventado.
-const RAPIQO_VERSION = "3.8.0";
+const RAPIQO_VERSION = "3.9.0";
 const RAPIQO_URL = "https://rapiqo.cumbregeo.cl";
 const RAPIQO_PAY_URL = "https://mpago.la/2wvHvUS";
 const RAPIQO_PRECIO = "14.990";
 
 // Comparativa GRATIS vs PRO: filas exactas del pop-up de licencia de la
-// app (dist 3.8.0) — 4 columnas según el diseño aprobado. free: texto de
+// app (dist 3.9.0) — 4 columnas según el diseño aprobado. free: texto de
 // la columna Básico, o null → se marca con ✕.
 const RAPIQO_COMPARATIVA: { cap: string; free: string | null; what: string }[] = [
   { cap: "Herramientas", free: "11 esenciales", what: "Las esenciales, todas las del catálogo y las futuras" },
@@ -1535,7 +1535,7 @@ export default function GeoSite({
             </p>
           </div>
 
-          {/* Comparativa: espejo del pop-up de licencia de la app (dist 3.8.0),
+          {/* Comparativa: espejo del pop-up de licencia de la app (dist 3.9.0),
               tabla de 4 columnas según el diseño aprobado */}
           <div className="bloque-pro">
             <span className="seccion-kicker">Comparativa · edición gratuita frente a Pro</span>
@@ -1725,7 +1725,7 @@ export default function GeoSite({
                 <h3>{app.nombre}</h3>
                 <div className="version">
                   {app.id === "rapiqo"
-                    ? `Versión ${RAPIQO_VERSION} · beta web`
+                    ? `Versión ${RAPIQO_VERSION}`
                     : app.id === "cafinder"
                       ? `Versión ${CAFINDER_VERSION} · web`
                       : `Versión ${app.version} · build ${app.versionCode}`}
